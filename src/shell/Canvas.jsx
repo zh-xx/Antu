@@ -334,9 +334,23 @@ export default function Canvas({
   // (see docs/fact/rendering.md §10).
   /** @param {{ title?: string }} [opts] */
   const exportPng = ({ title } = {}) => runExportPng({ rootEl: canvasRef.current, graph, title, background: theme.color.exportBg })
+  /** Pan/zoom smoothly to centre a single diagram node (used by guided walkthrough; issue 350). */
+  const focusNode = (id) => {
+    const rf = rfRef.current
+    if (!rf || !id) return
+    const target = graph.nodes.find((n) => n.id === id)
+    if (!target || !target.position) return
+    const w = target.data?.w ?? target.width ?? 144
+    const h = target.data?.h ?? target.height ?? 56
+    const cx = target.position.x + w / 2
+    const cy = target.position.y + h / 2
+    const curZoom = typeof rf.getZoom === 'function' ? rf.getZoom() : 1
+    rf.setCenter(cx, cy, { zoom: Math.max(curZoom, 1.05), duration: 260 })
+  }
+  const fitView = () => fitRef.current?.()
   useImperativeHandle(
     ref,
-    () => ({ exportPng }),
+    () => ({ exportPng, focusNode, fitView }),
     [graph],
   )
 

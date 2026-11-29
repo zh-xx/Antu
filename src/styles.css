@@ -1214,7 +1214,10 @@
   justify-content: center;
   cursor: pointer;
   outline: none;
+  transition: opacity .18s ease;
 }
+.antu-pn.is-dim { opacity: 0.24; }
+.antu-pn.is-focused .antu-pn-shape { stroke: var(--antu-side1); stroke-width: 1.8; }
 .antu-pn-svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .antu-pn-shape { filter: var(--antu-svg-shadow, none); transition: stroke .15s, filter .15s; }
 
@@ -1273,6 +1276,74 @@
 /* ---------- 连线层 ---------- */
 .antu-plinks { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .antu-plinks-svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.antu-plink-g { transition: opacity .18s ease; }
+@keyframes antu-flow-dash {
+  from { stroke-dashoffset: 16; }
+  to { stroke-dashoffset: 0; }
+}
+.antu-plink-flow {
+  opacity: 0.5;
+  animation: antu-flow-dash 1.35s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .antu-plink-flow { animation: none; }
+}
+.antu-exporting .antu-plink-flow { display: none; }
+
+/* ---------- 逐步导览条（issue 350 Slice 3） ---------- */
+.antu-walkbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 5px 8px 5px 12px;
+  background: var(--antu-chrome-bg);
+  border: var(--antu-chrome-border);
+  border-radius: var(--antu-chrome-radius);
+  box-shadow: var(--antu-chrome-shadow);
+  backdrop-filter: var(--antu-chrome-blur);
+  color: var(--antu-text);
+  font-size: var(--antu-type-label);
+  max-width: min(680px, calc(100vw - 32px));
+}
+.antu-walkbar-idx {
+  font-size: var(--antu-type-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--antu-side1);
+  flex: none;
+}
+.antu-walkbar-stage {
+  font-size: var(--antu-type-tag);
+  padding: 1px 6px;
+  border-radius: var(--antu-chip-radius);
+  background: var(--antu-chip);
+  color: var(--antu-text-2);
+  flex: none;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.antu-walkbar-title {
+  font-weight: 600;
+  color: var(--antu-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.antu-walkbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.antu-walkbar-actions .antu-dock-chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 
 .antu-plabel {
   position: absolute;

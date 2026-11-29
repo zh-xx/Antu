@@ -2627,7 +2627,7 @@ async function checkRenderProcedure(sampleFile) {
       // conditions · detail · main line · states, plus stages and rules when the data has them,
       // plus "restore defaults", plus Print (viewer only; sits beside export as a chip, issue 123)
       // + Source list (issue 124) beside language; + Print beside export
-      eq('the dock has a switch per thing the data has', dock.chips, 7 + (spec.stages?.length ? 1 : 0) + (spec.rules?.length ? 1 : 0))
+      eq('the dock has a switch per thing the data has', dock.chips, 8 + (spec.stages?.length ? 1 : 0) + (spec.rules?.length ? 1 : 0))
       truthy('the dock has a Print chip on the viewer page', dock.print)
       eq('five blocks: switches · orientation · language · export · restore', dock.blocks, 5)
       eq('only the export action is solid dark', dock.dark, ['antu-dock-action'])

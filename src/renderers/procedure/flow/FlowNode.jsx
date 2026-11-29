@@ -144,6 +144,8 @@ function Outline({ kind, outcome, w, h, theme, states, isSpine = false }) {
  *   cut?: boolean,
  *   ruleCount?: number,
  *   lit?: boolean,
+ *   dim?: boolean,
+ *   focused?: boolean,
  *   states?: boolean,
  *   isSpine?: boolean,
  *   stageLabel?: string,
@@ -156,7 +158,7 @@ function Outline({ kind, outcome, w, h, theme, states, isSpine = false }) {
  * @type {(props: { id: string, data: FlowNodeData }) => import('react').ReactNode}
  */
 const FlowNode = memo(function FlowNode({ id, data }) {
-  const { node, w, h, textW, cut = false, ruleCount = 0, lit = false, states = false, isSpine, stageLabel, actorNames, sources, showDetail, vertical, layer } = data
+  const { node, w, h, textW, cut = false, ruleCount = 0, lit = false, dim = false, focused = false, states = false, isSpine, stageLabel, actorNames, sources, showDetail, vertical, layer } = data
   const { hoveredId, pinnedId, pin, unpin } = useContext(PreviewContext)
   const { t, lang } = useLang()
   const { theme } = useTheme()
@@ -175,7 +177,7 @@ const FlowNode = memo(function FlowNode({ id, data }) {
 
   return (
     <div
-      className={`antu-pn k-${kind} o-${outcome}${isSpine ? ' is-spine' : ''}${lit ? ' is-lit' : ''}`}
+      className={`antu-pn k-${kind} o-${outcome}${isSpine ? ' is-spine' : ''}${lit ? ' is-lit' : ''}${dim ? ' is-dim' : ''}${focused ? ' is-focused' : ''}`}
       style={{ width: w, height: h }}
       role="button"
       tabIndex={0}
