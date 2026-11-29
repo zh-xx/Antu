@@ -560,11 +560,12 @@ export function clearSideHorizontal(a, b, placed, fromId, toId, maxDepth = 16, o
   }
   if (consider(straight)) return straight
   const acy = a.y + a.h / 2
-  const bcy = b.y + b.h / 2
+  const bcx = b.x + b.w / 2
   const aRight = a.x + a.w / 2 <= b.x + b.w / 2
   const ax = aRight ? a.x + a.w : a.x
-  const bx = aRight ? b.x : b.x + b.w
+  const egressX = aRight ? ax + 16 : ax - 16
   for (const preferAbove of [true, false]) {
+    const by = preferAbove ? b.y : b.y + b.h
     for (let d = 0; d <= maxDepth; d += 1) {
       const gap = 24 + d * 16
       const rail = preferAbove
@@ -572,9 +573,10 @@ export function clearSideHorizontal(a, b, placed, fromId, toId, maxDepth = 16, o
         : Math.max(a.y + a.h, b.y + b.h) + gap
       const pts = [
         [ax, acy],
-        [ax, rail],
-        [bx, rail],
-        [bx, bcy],
+        [egressX, acy],
+        [egressX, rail],
+        [bcx, rail],
+        [bcx, by],
       ]
       if (consider(pts)) return pts
     }

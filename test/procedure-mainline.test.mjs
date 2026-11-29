@@ -173,11 +173,12 @@ test('mainline: cellGrid present with valid shape (stages off)', () => {
   }
 })
 
-test('default engine: cellGrid is null', () => {
+test('default engine: Mainline-first is sole engine with valid cellGrid', () => {
   for (const f of files.slice(0, 3)) {
     for (const dir of ['vertical', 'horizontal']) {
       const g = buildProcedureGraph(load(f), { stages: true }, undefined, dir)
-      assert.equal(g.cellGrid, null, `${f} / ${dir}: ELK/current should not build a cell grid`)
+      assert.equal(g.stats.layoutEngine, 'mainline', `${f} / ${dir}: default engine must be mainline`)
+      assertMainlineCellGrid(g, f, dir)
     }
   }
 })
@@ -201,7 +202,7 @@ test('mainline: every labelled connection has labelAt (paint must not crash)', (
   }
 })
 
-test('stages off: Mainline is one straight spine; Current keeps columns but hides bands', () => {
+test('stages off: Mainline is one straight spine and hides stage bands', () => {
   let checked = 0
   for (const f of files) {
     const spec = load(f)
@@ -211,30 +212,16 @@ test('stages off: Mainline is one straight spine; Current keeps columns but hide
     if (!hasColumns) continue
     checked += 1
 
-    const offCurrent = buildProcedureGraph(spec, { stages: false }, undefined, 'vertical')
-    const offMainline = buildProcedureGraph(spec, { stages: false, engine: 'mainline' }, undefined, 'vertical')
-    assert.equal(offCurrent.stageBoxes.length, 0, `${f}: stages off → no painted boxes`)
-    assert.equal(offMainline.stageBoxes.length, 0, `${f}: stages off → no painted boxes (mainline)`)
-    assert.equal(offCurrent.nodes.length, offMainline.nodes.length, f)
+    const off = buildProcedureGraph(spec, { stages: false }, undefined, 'vertical')
+    assert.equal(off.stats.layoutEngine, 'mainline', f)
+    assert.equal(off.stageBoxes.length, 0, `${f}: stages off → no painted boxes`)
 
     // Mainline with Stages off: no fold → one trunk (centres share one axis across the whole spine)
-    const byId = new Map(offMainline.nodes.map((n) => [n.id, n]))
-    const vals = offMainline.spine.map((id) => centre(byId.get(id), 'vertical'))
+    const byId = new Map(off.nodes.map((n) => [n.id, n]))
+    const vals = off.spine.map((id) => centre(byId.get(id), 'vertical'))
     assert.ok(vals.length >= 2, `${f}: expected a spine`)
     const span = Math.max(...vals) - Math.min(...vals)
     assert.ok(span <= 2, `${f}: stages-off mainline spine centre span ${span.toFixed(2)}px > 2`)
-
-    // Current still uses stage columns (data path); geometry must differ from the straight trunk
-    let same = 0
-    for (let i = 0; i < offCurrent.nodes.length; i += 1) {
-      if (
-        offCurrent.nodes[i].position.x === offMainline.nodes[i].position.x &&
-        offCurrent.nodes[i].position.y === offMainline.nodes[i].position.y
-      ) {
-        same += 1
-      }
-    }
-    assert.ok(same < offCurrent.nodes.length, `${f}: stages-off mainline must not match current columns`)
   }
   assert.ok(checked > 0, 'expected multi-stage examples')
 })

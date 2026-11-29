@@ -133,7 +133,7 @@ function buildStageRuns(placed, nodes, stages, spine, groups, vertical) {
       const run = { stageId: sid, label: st.label ?? '', memberIds: [id] }
       const mySpecIdx = specOrderOf.get(sid) ?? Infinity
       // Respect spec.stages ordering so off-spine stages never splice ahead of an earlier spine
-      // stage and tear a vertical chasm in the main spine (issue #190).
+      // stage and tear a vertical chasm in the main spine (issue 190).
       let specFloor = 0
       for (let i = 0; i < runs.length; i += 1) {
         if ((specOrderOf.get(runs[i].stageId) ?? Infinity) < mySpecIdx) specFloor = i + 1

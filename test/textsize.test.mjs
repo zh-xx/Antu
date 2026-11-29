@@ -62,14 +62,12 @@ test('every kind reports it, with its own body font, in the geometry report and 
 })
 
 test('the real cases that are too small say so, the fact diagram too (it used to say nothing; it is small now, not too small)', () => {
-  // (05 used to be the one: after the roomier layout 05 zh-CN opened at 11.3 px, and since the rule table opens off
-  // (issue 235) 05 en opens at 10.1 px, small and no longer too small. Compact Mainline cells pull 07 en
-  // into the same "small" band — still under 11 px, no longer "too small".)
-  const small = ['examples/procedure/07-share-acquisition-agreement.en.json']
-  for (const file of small) {
+  // Under Mainline-first (issue 190), stacked stages keep 07 en tall vertically so its fit-to-screen text
+  // is under 9 px and rightly triggers the "too small to read without zooming in" note.
+  const tooSmall = ['examples/procedure/07-share-acquisition-agreement.en.json']
+  for (const file of tooSmall) {
     const text = layoutMessage(spec(file)).text
-    assert.match(text, /the text is small \(under 11 px\)/, file)
-    assert.doesNotMatch(text, /too small to read without zooming in/, file)
+    assert.match(text, /too small to read without zooming in/, file)
   }
   // the Fang Yuan timeline opens staggered (docs/fact/rendering.md §8.1): small, no longer too small, and still told to split
   assert.match(layoutMessage(spec('examples/fact/fang-yuan-loan-and-conflict.zh-CN.json')).text, /the text is small \(under 11 px\).*Splitting the timeline into periods/)

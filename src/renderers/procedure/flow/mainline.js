@@ -2153,9 +2153,11 @@ function lengthenLabeledHops(placed, connections, spineIds, diamonds = new Set()
  */
 function labelOnLongestSegment(points, size, nodeRects = [], occupiedRects = []) {
   const { width: w, height: h } = size
+  const hitNodes = (r, list) =>
+    list.some((n) => r.x < n.x + n.w && n.x < r.x + r.w && r.y < n.y + n.h && n.y < r.y + r.h)
   const hit = (r, list) =>
     list.some((n) => r.x < n.x + n.w - 0.5 && n.x < r.x + r.w - 0.5 && r.y < n.y + n.h - 0.5 && n.y < r.y + r.h - 0.5)
-  const overlaps = (r) => hit(r, nodeRects) || hit(r, occupiedRects)
+  const overlaps = (r) => hitNodes(r, nodeRects) || hit(r, occupiedRects)
   /** @type {{ x: number, y: number, len: number, vert: boolean, arrowTier: number, centerDist: number }[]} */
   const candidates = []
   for (let i = 0; i < points.length - 1; i += 1) {
@@ -2321,7 +2323,7 @@ export function ensureConnectionLabels(connections, nodeRects, blocks = [], bord
     if (!at) return true
     const r = { x: at.x, y: at.y, w: size.width, h: size.height }
     return occupied.some(
-      (n) => r.x < n.x + n.w - 0.5 && n.x < r.x + r.w - 0.5 && r.y < n.y + n.h - 0.5 && n.y < r.y + r.h - 0.5,
+      (n) => r.x < n.x + n.w && n.x < r.x + r.w && r.y < n.y + n.h && n.y < r.y + r.h,
     )
   }
   for (const c of connections) {
@@ -2505,7 +2507,7 @@ function diamondYAtX(box, x, side) {
 
 /**
  * Separate same-row and same-column reciprocal pairs (A ⇄ B) onto parallel tracks so strokes
- * and labels do not stack on the shared centerline (issue 190 A.4 / 376).
+ * and labels do not stack on the shared centerline (issue 190 A.4 / issue 376).
  * @param {Map<string, { x: number, y: number, w: number, h: number }>} placed
  * @param {object[]} connections
  * @param {Set<string>} diamonds
@@ -2660,6 +2662,22 @@ function separateBidirectionalSameRowLinks(placed, connections, diamonds) {
           .filter((d) => d <= maxDy && 2 * d >= needSep)
           .sort((a, b) => b - a)
         for (const dy of dyCandidates) {
+          const got = trySymmetric(dy)
+          if (got) {
+            fPts = got.aPts
+            rPts = got.bPts
+            break
+          }
+        }
+      }
+
+      if (!fPts || !rPts) {
+        // Horizontal-frame labels carry real label width in `height`, so needSep can exceed 40px;
+        // still separate the two strokes symmetrically (labels are pushed apart later).
+        const relaxed = [...new Set([Math.min(Math.floor(maxDy), Math.ceil(needSep / 2)), 24, 20, 16, 14, 12, 10])]
+          .filter((d) => d >= 8 && d <= maxDy)
+          .sort((a, b) => b - a)
+        for (const dy of relaxed) {
           const got = trySymmetric(dy)
           if (got) {
             fPts = got.aPts
@@ -3795,7 +3813,6 @@ function crossingRepairAlts(c, placed, diamonds, spineIds, others) {
     // run to the outer rail does not climb through a same-column neighbour (n-11).
     {
       const acy = a.y + a.h / 2
-      const bcy = b.y + b.h / 2
       let worldTop = Infinity
       let worldBot = -Infinity
       for (const r of placed.values()) {
@@ -3814,24 +3831,10 @@ function crossingRepairAlts(c, placed, diamonds, spineIds, others) {
             [b.x + b.w / 2, rail],
             [b.x + b.w / 2, preferAbove ? b.y : b.y + b.h],
           ])
-          alts.push([
-            [acx > bcx ? a.x : a.x + a.w, acy],
-            [acx > bcx ? a.x : a.x + a.w, rail],
-            [acx > bcx ? b.x + b.w : b.x, rail],
-            [acx > bcx ? b.x + b.w : b.x, bcy],
-          ])
           // Side-egress then outer rail (clear same-column blockers above/below).
           for (const outRight of [true, false]) {
             const leaveX = outRight ? a.x + a.w : a.x
-            const enterX = bcx >= acx ? b.x : b.x + b.w
             const egress = outRight ? leaveX + gap : leaveX - gap
-            alts.push([
-              [leaveX, acy],
-              [egress, acy],
-              [egress, rail],
-              [enterX, rail],
-              [enterX, bcy],
-            ])
             alts.push([
               [leaveX, acy],
               [egress, acy],
