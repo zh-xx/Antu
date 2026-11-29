@@ -36,7 +36,7 @@ Wire names are exactly \`antu_schema\`, \`antu_guide\`, \`antu_examples\`, \`ant
 - \`spec\` (required): the Antu JSON.
 - \`outPath\` (optional): relative path under the session workspace, or omit for \`<title>.html\`.
 - \`kind\` (optional): opening draw mode; the reader can still switch in the card / page.
-- \`theme\` (optional): \`document\` | \`modern\` | \`legal\`. Omit to let the reader choose.
+- \`theme\` (optional): \`document\`. Omit to let the reader choose.
 
 ## Do not
 

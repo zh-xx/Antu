@@ -7,27 +7,24 @@ A diagram is drawn with a **theme**: one answer to the question "what does this 
 theme only chooses paint. The same JSON gives the same picture in the four themes, apart from colour, corners and the
 face of the text.
 
-## The four themes
+## The two themes
 
 | Theme | For | Looks like |
 | --- | --- | --- |
-| `document` (default) | print, filing, a bundle | black on white, square corners, no colour at all; headings in a hei face, text in fangsong |
-| `modern` | the screen | rounded, pale greys, one ink |
-| `legal` | the screen, a presentation | navy as the main colour; red only where it is adverse |
-| `dark` | the screen in a dark host | the modern look (rounded, one ink) on a dark slate ground |
+| `document` (default) | print, filing, reading | pure white paper, mineral charcoal ink, crisp hairline strokes, architectural corners |
+| `dark` | screen presentation, dark hosts | midnight obsidian console, matte surfaces with hairline rim separation, antique brass accents |
 
-`dark` is for a host whose own page is dark: the DeepSeek Harness plugin follows DSH's light and dark mode with it (dark in a dark DSH; in a light DSH the theme the call asked for, or the reader's last pick).
+`dark` is for screen presentation and hosts whose own page is dark: the DeepSeek Harness plugin follows DSH's light and dark mode with it (dark in a dark DSH; in a light DSH the theme the call asked for, or the reader's last pick).
 
-Every meaning is also carried without colour (weight, dash, double line, outline, shape, a word), so a black-and-white
-print reads the same. `dark` draws the same lines as `modern`, and the four procedure states keep their colours, lifted
-for a dark ground. The `document` theme draws nothing but greys; `tools/verify` fails if any of the 15 ways of drawing a diagram
-shows a colour in it, and `test/theme-lock.test.mjs` fails if a view or the stylesheet writes a
-colour or a type size of its own. The tests that apply to every theme include `dark`, and `test/theme.test.mjs` checks the contrast of
-ink, ink2 and the procedure states on the dark ground.
+Every meaning is also carried without colour (weight, dash, outline, shape, a word), so a black-and-white
+print reads the same. `dark` draws the same structural weights as `document`, lifting semantic states for a dark ground.
+The `document` theme draws nothing but monochrome ink (except the opt-in procedure States switch); `tools/verify` fails if
+any of the 15 ways of drawing a diagram shows unexpected colour in it, and `test/theme-lock.test.mjs` fails if a view or
+the stylesheet writes a colour or a type size of its own. The tests that apply to every theme include `dark`, and
+`test/theme.test.mjs` checks the contrast of ink, ink2 and the procedure states on the dark ground.
 
 The colours of the two sides (`side1`, `side2`) are also written as text: column headings, lane names, legends, camps.
-In every theme each of them keeps a contrast of at least 4.5:1 against the canvas (`test/theme-contrast.test.mjs`);
-the modern theme's side 2 is `#64748b` for that reason (it was `#94a3b8`, about 2.5:1).
+In every theme each of them keeps a contrast of at least 4.5:1 against the canvas (`test/theme-contrast.test.mjs`).
 
 ## Who chooses
 
@@ -45,7 +42,7 @@ of the case.
 
 Only the diagram: the nodes, the lines, the labels, the bands and boxes behind them. The shell round it (the label
 card, the zoom buttons, the bar below, the minimap, the dot grid and the page ground) keeps one light look in
-`document`, `modern` and `legal`; `dark` is the only theme that darkens it too. A theme's variables are set on the
+`document`; `dark` is the only theme that darkens it too. A theme's variables are set on the
 canvas viewport (`.react-flow__viewport`), which is also the layer the picture export copies, so an exported picture
 keeps the theme. The PNG is exported as the picture is on screen: a light theme exports on white, as before; `dark`
 exports on its dark ground.

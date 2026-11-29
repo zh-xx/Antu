@@ -229,16 +229,16 @@ test('card model: a diagram opens as asked only when the kind and theme exist', 
   assert.deepEqual(knownKinds({ kindsOf() { throw new Error('boom') } }, { type: 'fact' }), [])
 
   // Asked for and valid
-  assert.deepEqual(pickOpening(known, 'scale', 'legal'), { mountKind: 'scale', mountTheme: 'legal', activeKind: 'scale' })
+  assert.deepEqual(pickOpening(known, 'scale', 'document'), { mountKind: 'scale', mountTheme: 'document', activeKind: 'scale' })
   // `dark` is a theme the card may mount with (the host's own mode), even though the Host tools do not offer it.
   assert.deepEqual(pickOpening(known, 'scale', 'dark'), { mountKind: 'scale', mountTheme: 'dark', activeKind: 'scale' })
   // Not valid: mount with the engine's default, highlight the type's first kind
   assert.deepEqual(pickOpening(known, 'bogus', 'neon'), { mountKind: null, mountTheme: null, activeKind: 'timeline' })
   assert.deepEqual(pickOpening([], undefined, undefined), { mountKind: null, mountTheme: null, activeKind: null })
-  assert.deepEqual(THEMES, ['document', 'modern', 'legal', 'dark'])
+  assert.deepEqual(THEMES, ['document', 'dark'])
 
   assert.deepEqual(mountOptions({ mountKind: 'scale', mountTheme: null }, { zoom: false }), { kind: 'scale', ui: { zoom: false } })
-  assert.deepEqual(mountOptions({ mountKind: null, mountTheme: 'modern' }), { theme: 'modern' })
+  assert.deepEqual(mountOptions({ mountKind: null, mountTheme: 'dark' }), { theme: 'dark' })
 })
 
 test('runValidate / runLayout / runRender against the real engine API', () => {
@@ -1024,12 +1024,12 @@ test('built client card: only the whole picture; new arguments remount it', asyn
   assert.equal(McpCard, Card, 'the stopgap MCP wire name shows the same card')
 
   const spec = { type: 'fact', title: '案情' }
-  const view = mount(Card, { phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, kind: 'scale', theme: 'legal' }) })
+  const view = mount(Card, { phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, kind: 'scale', theme: 'document' }) })
   await view.flush()
 
   // Mounted once, with the asked-for kind and theme and the quiet chrome of cardUi (the whole diagram, fitted)
   assert.equal(calls.mount.length, 1)
-  assert.deepEqual(calls.mount[0].options, { kind: 'scale', theme: 'legal', lang: 'en', ui: embed.cardUi })
+  assert.deepEqual(calls.mount[0].options, { kind: 'scale', theme: 'document', lang: 'en', ui: embed.cardUi })
   assert.deepEqual(calls.mount[0].spec, spec)
   // Nothing but the picture: no title row, no buttons (no right sidebar here, so no cover either)
   assert.equal(findAll(view.tree(), (n) => n.type === 'button').length, 0)
@@ -1052,10 +1052,10 @@ test('built client card follows DSH light / dark mode, and degrades without the 
   const theme = fakeTheme()
   const load = loadBuiltCard({ requireAsync: async () => embed.embed, theme })
   const view = load.mount(load.Card, {
-    phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, theme: 'legal' }),
+    phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, theme: 'document' }),
   })
   await view.flush()
-  assert.deepEqual(embed.calls.mount[0].options, { theme: 'legal', lang: 'en', ui: embed.embed.cardUi })
+  assert.deepEqual(embed.calls.mount[0].options, { theme: 'document', lang: 'en', ui: embed.embed.cardUi })
 
   theme.setDark(true)
   view.rerender()
@@ -1066,7 +1066,7 @@ test('built client card follows DSH light / dark mode, and degrades without the 
   theme.setDark(false)
   view.rerender()
   assert.equal(embed.calls.mount.length, 3)
-  assert.deepEqual(embed.calls.mount[2].options, { theme: 'legal', lang: 'en', ui: embed.embed.cardUi })
+  assert.deepEqual(embed.calls.mount[2].options, { theme: 'document', lang: 'en', ui: embed.embed.cardUi })
   assert.equal(embed.calls.destroyed, 2)
 
   // A call that asked for no theme: none while light, `dark` while dark, none again when light returns.
@@ -1087,11 +1087,11 @@ test('built client card follows DSH light / dark mode, and degrades without the 
   const oldEmbed = fakeEmbed()
   const old = loadBuiltCard({ requireAsync: async () => oldEmbed.embed })
   const oldView = old.mount(old.Card, {
-    phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, theme: 'legal' }),
+    phase: 'end', toolName: 'antu_render', openFile() {}, block: callBlock({ spec, theme: 'document' }),
   })
   await oldView.flush()
   assert.equal(oldEmbed.calls.mount.length, 1)
-  assert.deepEqual(oldEmbed.calls.mount[0].options, { theme: 'legal', lang: 'en', ui: oldEmbed.embed.cardUi })
+  assert.deepEqual(oldEmbed.calls.mount[0].options, { theme: 'document', lang: 'en', ui: oldEmbed.embed.cardUi })
 })
 
 test('built client full view: a light-mode theme pick survives a dark trip (without a remount), a dark pick does not', async () => {
@@ -1100,7 +1100,7 @@ test('built client full view: a light-mode theme pick survives a dark trip (with
   const sidebarRight = { openResource() {}, commandTarget: () => null, toggleFullscreen() {} }
   const { Page, mount } = loadBuiltCard({ requireAsync: async () => embed, sidebarRight, theme })
   const spec = { type: 'fact', title: '案情' }
-  const value = { callId: 'c1', spec, kind: 'scale', theme: 'legal', title: '案情', path: null, failure: null }
+  const value = { callId: 'c1', spec, kind: 'scale', theme: 'document', title: '案情', path: null, failure: null }
   const page = mount(Page, {
     useTabInfo: () => ({
       sidebar: { expanded: true, fullscreen: true },
@@ -1116,12 +1116,12 @@ test('built client full view: a light-mode theme pick survives a dark trip (with
     return options
   }
   const emit = (event) => calls.mount.at(-1).options.onEvent(event)
-  assert.deepEqual(opening(), { kind: 'scale', theme: 'legal', lang: 'en' })
+  assert.deepEqual(opening(), { kind: 'scale', theme: 'document', lang: 'en' })
 
-  // Light: the reader picks modern. The diagram is NOT redrawn for it (that would reset the zoom and the pinned card): the pick is
+  // Light: the reader picks dark. The diagram is NOT redrawn for it (that would reset the zoom and the pinned card): the pick is
   // only remembered, for the way back from dark.
   const mountsBefore = calls.mount.length
-  emit({ type: 'themechange', theme: 'modern' })
+  emit({ type: 'themechange', theme: 'dark' })
   page.rerender()
   await page.flush()
   assert.equal(calls.mount.length, mountsBefore, 'a pick in the page does not remount the diagram')
@@ -1139,7 +1139,7 @@ test('built client full view: a light-mode theme pick survives a dark trip (with
   // Back to light: the pick made while light comes back, not the one made while dark.
   theme.setDark(false)
   page.rerender()
-  assert.deepEqual(opening(), { kind: 'scale', theme: 'modern', lang: 'en' })
+  assert.deepEqual(opening(), { kind: 'scale', theme: 'dark', lang: 'en' })
 })
 
 test('built client card: a click opens the full view, fullscreen, with the HTML one click away', async () => {

@@ -138,10 +138,10 @@ check each with `layout` again, and tell the user it is in pieces and why. **Nev
 only says small, you may leave it whole and tell the user they can zoom in.
 
 `--kind K` (for `layout`, `render` and `preview`) picks another way of drawing the same JSON; `guide` lists the ways of
-each kind, and the reader can still switch in the page. `--theme document|modern|legal|dark` (for `render` and
-`preview`) fixes the look of the picture: `document` is black and white and square, for print and filing (the default when
-nobody chooses); `modern` is rounded and pale; `legal` is navy, with red only for the adverse; `dark` is the modern look on
-a dark ground, for a dark host, and also darkens the shell round the diagram. Nothing in the JSON chooses a way of drawing
+each kind, and the reader can still switch in the page. `--theme document|dark` (for `render` and
+`preview`) fixes the look of the picture: `document` is pure-white editorial ink, for print and filing (the default when
+nobody chooses); `dark` is a midnight console look with antique brass accents, for a dark host or screen presentation,
+and also darkens the shell round the diagram. Nothing in the JSON chooses a way of drawing
 or a theme.
 
 **Without Node**, with Python 3 (standard library only): `python3 <skill-dir>/scripts/make_html.py spec.json -o

@@ -80,7 +80,7 @@ window.__events = { a: [], b: [], c: [], d: [] }
 window.__api = { mount, validate, kindsOf, cardUi, kindIcon, kindLabel, SPECS }
 const on = (k) => (e) => window.__events[k].push(JSON.parse(JSON.stringify(e)))
 const a = mount(document.getElementById('a'), SPECS.flow, { lang: 'zh', onEvent: on('a') })
-const b = mount(document.getElementById('b'), SPECS.other, { lang: 'en', kind: 'route', theme: 'legal', ui: { header: false, minimap: false }, onEvent: on('b') })
+const b = mount(document.getElementById('b'), SPECS.other, { lang: 'en', kind: 'route', theme: 'dark', ui: { header: false, minimap: false }, onEvent: on('b') })
 const c = mount(document.getElementById('c'), { type: 'procedure', title: 'broken' }, { onEvent: on('c') })
 const d = mount(document.getElementById('d'), SPECS.flow, { lang: 'zh', ui: { ...cardUi }, onEvent: on('d') })
 window.__h = { a, b, c, d }
@@ -150,7 +150,7 @@ export async function checkEmbed(t) {
     eq('embed: each JSON flowchart node carries data-antu=node for host tests (issue 166)', await browser.eval(`${S('a')}.querySelectorAll('[data-antu="node"]').length`), pnodes)
     eq('embed: nothing of the diagram is in the host\'s document', await browser.eval(`document.querySelectorAll('.antu-app, .react-flow, .antu-pn').length`), 0)
     truthy('embed: the second diagram opens in the kind it was given (route)', (await browser.eval(`${S('b')}.querySelectorAll('.antu-rt-label').length`)) > 0)
-    eq('embed: the second diagram is in the theme it was given', await browser.eval(`${S('b')}.querySelector('.antu-app')?.dataset.theme`), 'legal')
+    eq('embed: the second diagram is in the theme it was given', await browser.eval(`${S('b')}.querySelector('.antu-app')?.dataset.theme`), 'dark')
 
     // ---- isolation both ways ----
     const style = await browser.eval(`(() => {
@@ -224,14 +224,14 @@ export async function checkEmbed(t) {
 
     // ---- themechange: told for the host's own setTheme and for the reader's click, not for what did not change ----
     const themeEvents = () => browser.eval(`window.__events.a.filter((e) => e.type === 'themechange').map((e) => e.theme)`)
-    await browser.eval(`window.__h.a.setTheme('modern'); window.__h.a.setTheme('modern')`)
-    await browser.waitUntil(`window.__events.a.some((e) => e.type === 'themechange' && e.theme === 'modern')`, { label: 'themechange modern' })
+    await browser.eval(`window.__h.a.setTheme('dark'); window.__h.a.setTheme('dark')`)
+    await browser.waitUntil(`window.__events.a.some((e) => e.type === 'themechange' && e.theme === 'dark')`, { label: 'themechange dark' })
     const afterHost = await themeEvents()
     await browser.eval(`(() => { const btn = [...${S('a')}.querySelectorAll('.antu-header-themeopt')].find((b) => b.getAttribute('aria-pressed') === 'false'); btn?.click() })()`)
     await browser.waitUntil(`window.__events.a.filter((e) => e.type === 'themechange').length >= 2`, { label: 'reader themechange' })
     const afterReader = await themeEvents()
-    eq('embed: setTheme tells the host once, and a theme it already has tells nothing', afterHost, ['modern'])
-    truthy('embed: the reader picking another theme in the label card tells the host too', afterReader.length === 2 && afterReader[1] !== 'modern', JSON.stringify(afterReader))
+    eq('embed: setTheme tells the host once, and a theme it already has tells nothing', afterHost, ['dark'])
+    truthy('embed: the reader picking another theme in the label card tells the host too', afterReader.length === 2 && afterReader[1] !== 'dark', JSON.stringify(afterReader))
 
     // ---- fit after a host resize: the fit reads the element's own size, not React Flow's observed one ----
     // The host narrows the element and asks for a fit in the same tick, before React Flow's own observer has run
@@ -381,8 +381,8 @@ export async function checkEmbed(t) {
       await until(() => ring(nodeEl(id)) === 'solid' && (!rule || ring(ruleEl(rule)) === 'solid') && ring(nodeEl(last)) === 'none')
       out.ring = [ring(nodeEl(id)), rule ? ring(ruleEl(rule)) : 'solid', ring(nodeEl(last))]
       out.exportSame = (await bytes()) === plain
-      h.setTheme('legal')
-      await until(() => root.querySelector('.antu-app')?.dataset.theme === 'legal' && ring(nodeEl(id)) === 'solid')
+      h.setTheme('dark')
+      await until(() => root.querySelector('.antu-app')?.dataset.theme === 'dark' && ring(nodeEl(id)) === 'solid')
       out.ringAfterTheme = ring(nodeEl(id))
       out.ringColour = getComputedStyle(nodeEl(id)).outlineColor !== 'rgb(0, 0, 255)'
       h.highlight([])
@@ -446,10 +446,10 @@ export async function checkEmbed(t) {
     eq('embed: the other diagram did not move', await browser.eval(`window.__events.b.filter((e) => e.type === 'kindchange').length`), 0)
     eq('embed: setTheme', await browser.eval(`(async () => {
       const until = ${UNTIL_FN}
-      window.__h.a.setTheme('modern')
-      await until(() => ${S('a')}.querySelector('.antu-app')?.dataset.theme === 'modern')
+      window.__h.a.setTheme('dark')
+      await until(() => ${S('a')}.querySelector('.antu-app')?.dataset.theme === 'dark')
       return ${S('a')}.querySelector('.antu-app').dataset.theme
-    })()`, { awaitPromise: true }), 'modern')
+    })()`, { awaitPromise: true }), 'dark')
     truthy('embed: setLang', await browser.eval(`(async () => {
       const until = ${UNTIL_FN}
       window.__h.a.setLang('en')

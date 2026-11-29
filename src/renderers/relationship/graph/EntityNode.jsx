@@ -27,24 +27,20 @@ function Outline({ kind, w, h, theme, end = false }) {
   const rx0 = entityRadius(kind, theme)
   // An end of a chain (the relation path) is a dark box in the theme's ink
   const paint = { fill: end ? theme.color.ink : p.fill, stroke: end ? theme.color.ink : p.stroke, strokeWidth: p.width }
+  const rim = !end && theme.color.rim && theme.color.rim !== 'transparent' ? theme.color.rim : null
   const dash = p.dash
   const x = INSET
   const y = INSET
   const W = w - INSET * 2
   const H = h - INSET * 2
   const rx = Math.min(rx0, H / 2)
-  switch (kind) {
-    case 'government':
-      // A second ring, as an end pill has in the flowchart: it is what tells an organ of the state at a glance
-      return (
-        <>
-          <rect className="antu-rn-shape" {...paint} strokeDasharray={dash} x={x} y={y} width={W} height={H} rx={rx} />
-          <rect className="antu-rn-ring" fill="none" stroke={end ? theme.color.bg : p.stroke} strokeWidth={0.75} x={x + 4} y={y + 4} width={W - 8} height={H - 8} rx={Math.max(0, rx - 2)} />
-        </>
-      )
-    default:
-      return <rect className="antu-rn-shape" {...paint} strokeDasharray={dash} x={x} y={y} width={W} height={H} rx={rx} />
-  }
+  const pad = Math.min(W / 4, Math.max(rx, 4))
+  return (
+    <>
+      <rect className="antu-rn-shape" {...paint} strokeDasharray={dash} x={x} y={y} width={W} height={H} rx={rx} />
+      {rim && <line className="antu-rn-rim" x1={x + pad} y1={y + 0.75} x2={x + W - pad} y2={y + 0.75} stroke={rim} strokeWidth={1} />}
+    </>
+  )
 }
 
 /**

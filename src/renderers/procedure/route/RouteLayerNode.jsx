@@ -117,8 +117,8 @@ const RouteLayerNode = memo(function RouteLayerNode({ data }) {
       <svg width={width} height={height} className="antu-rt-svg" aria-hidden="true">
         <defs>
           {colours.map((c) => (
-            <marker key={c} id={arrowId(c)} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
-              <path d="M 0 1 L 9 5 L 0 9 Z" fill={c} />
+            <marker key={c} id={arrowId(c)} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+              <path d="M 1.5 2 L 8.5 5 L 1.5 8" fill="none" stroke={c} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
             </marker>
           ))}
         </defs>

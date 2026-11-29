@@ -32,49 +32,81 @@ const INSET = 1
  * The outline of one shape, as SVG children. w / h are the node's design size.
  * Paint goes on as attributes (see palette.js for why not CSS).
  */
-function Outline({ kind, outcome, w, h, theme, states }) {
+function Outline({ kind, outcome, w, h, theme, states, isSpine = false }) {
   const p = nodePaint(kind, outcome, theme, states)
-  const paint = { fill: p.fill, stroke: p.stroke, strokeWidth: p.width ?? 1.1, ...(p.dash ? { strokeDasharray: p.dash } : {}) }
-  const ring = { fill: 'none', stroke: p.stroke, strokeWidth: 1 }
+  const isDark = theme.scheme === 'dark'
+  const isPlainStep = kind !== 'start' && kind !== 'end' && kind !== 'note'
+  const spineAccent = isSpine && isPlainStep && !p.dash
+  const baseStroke = !isDark && isPlainStep && !isSpine && !p.dash ? theme.color.ink2 : p.stroke
+  const baseWidth = spineAccent ? Math.max(p.width ?? 1.0, isDark ? 1.15 : 1.35) : (p.width ?? 0.95)
+  const paint = { fill: p.fill, stroke: baseStroke, strokeWidth: baseWidth, ...(p.dash ? { strokeDasharray: p.dash } : {}) }
+  const rim = theme.color.rim && theme.color.rim !== 'transparent' ? theme.color.rim : null
   const x = INSET
   const y = INSET
   const W = w - INSET * 2
   const H = h - INSET * 2
+  const rectRx = theme.radius.company ?? 1
+  const rimLine = (rx, accent = false) => {
+    if (!rim && !accent) return null
+    const pad = accent ? Math.max(rectRx, 1) : Math.min(W / 4, Math.max(rx, 4))
+    return (
+      <line
+        className="antu-pn-rim"
+        x1={x + pad}
+        y1={y + 0.75}
+        x2={x + W - pad}
+        y2={y + 0.75}
+        stroke={accent ? theme.color.side1 : rim}
+        strokeWidth={accent ? 1.5 : 1}
+      />
+    )
+  }
   switch (kind) {
     case 'start':
-      return <rect className="antu-pn-shape" {...paint} x={x} y={y} width={W} height={H} rx={H / 2} />
-    case 'end':
-      // Double border: the second ring is what tells an end from a start at a glance
       return (
         <>
           <rect className="antu-pn-shape" {...paint} x={x} y={y} width={W} height={H} rx={H / 2} />
-          <rect className="antu-pn-ring" {...ring} x={x + 4} y={y + 4} width={W - 8} height={H - 8} rx={(H - 8) / 2} />
+          {rimLine(H / 2)}
+        </>
+      )
+    case 'end':
+      // Single fine-line capsule: distinguished functionally from start by fill/stroke & state, no decorative double ring
+      return (
+        <>
+          <rect className="antu-pn-shape" {...paint} strokeWidth={Math.max(p.width ?? 1.15, 1.15)} x={x} y={y} width={W} height={H} rx={H / 2} />
+          {rimLine(H / 2)}
         </>
       )
     case 'decision':
       return (
         <polygon
-          className="antu-pn-shape" {...paint}
+          className="antu-pn-shape"
+          {...paint}
+          stroke={spineAccent && isDark ? theme.color.side1 : paint.stroke}
           points={`${w / 2},${y} ${w - INSET},${h / 2} ${w / 2},${h - INSET} ${x},${h / 2}`}
         />
       )
     case 'document': {
       // A box whose bottom edge is one wave: down on the left half, up on the right
       const wave = 7
+      const c = Math.max(2, rectRx)
       const bottom = y + H - wave
       return (
-        <path
-          className="antu-pn-shape" {...paint}
-          d={
-            `M ${x} ${y + 6} Q ${x} ${y} ${x + 6} ${y} L ${x + W - 6} ${y} Q ${x + W} ${y} ${x + W} ${y + 6} ` +
-            `L ${x + W} ${bottom} C ${x + W * 0.75} ${bottom - wave * 1.6} ${x + W * 0.5} ${bottom - wave * 0.2} ` +
-            `${x + W * 0.5} ${bottom + wave * 0.4} S ${x + W * 0.2} ${bottom + wave * 1.8} ${x} ${bottom} Z`
-          }
-        />
+        <>
+          <path
+            className="antu-pn-shape" {...paint}
+            d={
+              `M ${x} ${y + c} Q ${x} ${y} ${x + c} ${y} L ${x + W - c} ${y} Q ${x + W} ${y} ${x + W} ${y + c} ` +
+              `L ${x + W} ${bottom} C ${x + W * 0.75} ${bottom - wave * 1.6} ${x + W * 0.5} ${bottom - wave * 0.2} ` +
+              `${x + W * 0.5} ${bottom + wave * 0.4} S ${x + W * 0.2} ${bottom + wave * 1.8} ${x} ${bottom} Z`
+            }
+          />
+          {rimLine(c, spineAccent && isDark)}
+        </>
       )
     }
     case 'note': {
-      // No border, a folded top-right corner: explanation, not a step of the flow
+      // Folded top-right corner: explanation, not a step of the flow
       const f = 14
       return (
         <>
@@ -82,12 +114,17 @@ function Outline({ kind, outcome, w, h, theme, states }) {
             className="antu-pn-shape" {...paint}
             d={`M ${x} ${y} L ${x + W - f} ${y} L ${x + W} ${y + f} L ${x + W} ${y + H} L ${x} ${y + H} Z`}
           />
-          <path className="antu-pn-fold" fill="none" stroke={p.fold} strokeWidth={1} d={`M ${x + W - f} ${y} L ${x + W - f} ${y + f} L ${x + W} ${y + f}`} />
+          <path className="antu-pn-fold" fill="none" stroke={p.fold} strokeWidth={0.9} d={`M ${x + W - f} ${y} L ${x + W - f} ${y + f} L ${x + W} ${y + f}`} />
         </>
       )
     }
     default:
-      return <rect className="antu-pn-shape" {...paint} x={x} y={y} width={W} height={H} rx={10} />
+      return (
+        <>
+          <rect className="antu-pn-shape" {...paint} x={x} y={y} width={W} height={H} rx={rectRx} />
+          {rimLine(rectRx, spineAccent && isDark)}
+        </>
+      )
   }
 }
 
@@ -155,7 +192,7 @@ const FlowNode = memo(function FlowNode({ id, data }) {
       }}
     >
       <svg className="antu-pn-svg" width={w} height={h} aria-hidden="true">
-        <Outline kind={kind} outcome={outcome} w={w} h={h} theme={theme} states={states} />
+        <Outline kind={kind} outcome={outcome} w={w} h={h} theme={theme} states={states} isSpine={Boolean(isSpine)} />
       </svg>
 
       {/* The text column is exactly as wide as metrics.js measured it, so the lines break where the box was sized for */}

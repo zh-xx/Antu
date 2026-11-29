@@ -166,8 +166,6 @@ export const zh = {
   'graphKind.flow': '流程图',
   'header.theme': '主题',
   'theme.document': '文书',
-  'theme.modern': '现代',
-  'theme.legal': '法律',
   'theme.dark': '深色',
   'header.kindOpen': ({ n }) => `查看全部 ${n} 种画法`,
   'header.kindPrev': '上一种画法',

@@ -199,7 +199,7 @@ test('parseAntuAddress: every malformed address is undefined', () => {
 test('diagramFromRecords: reads the call, then its path from meta or the Written: line', () => {
   const spec = { type: 'fact', title: '  案情  ' }
   const records = [
-    { event: callEvent(1, 'c1', { spec, kind: 'scale', theme: 'legal' }) },
+    { event: callEvent(1, 'c1', { spec, kind: 'scale', theme: 'document' }) },
     {
       event: resultEvent(1, 'c1', {
         content: [{ type: 'text', text: 'Written: /w/text.html' }],
@@ -211,7 +211,7 @@ test('diagramFromRecords: reads the call, then its path from meta or the Written
     callId: 'c1',
     spec,
     kind: 'scale',
-    theme: 'legal',
+    theme: 'document',
     title: '案情',
     path: '/w/meta.html',
     failure: null,
@@ -312,15 +312,15 @@ test('kindChoices: only several ways of drawing, with the embed names and sketch
 
 test('effectiveTheme: a dark host wins; a light host keeps the pick or the call', () => {
   // DSH dark overrides everything, including the call's own theme.
-  assert.equal(effectiveTheme({ dark: true, requested: 'legal', lightPick: 'modern' }), 'dark')
+  assert.equal(effectiveTheme({ dark: true, requested: 'document', lightPick: 'document' }), 'dark')
   assert.equal(effectiveTheme({ dark: true }), 'dark')
   // Light: the reader's last light-mode pick, else what the call asked for.
-  assert.equal(effectiveTheme({ dark: false, lightPick: 'modern', requested: 'legal' }), 'modern')
-  assert.equal(effectiveTheme({ dark: false, requested: 'legal' }), 'legal')
+  assert.equal(effectiveTheme({ dark: false, lightPick: 'dark', requested: 'document' }), 'dark')
+  assert.equal(effectiveTheme({ dark: false, requested: 'document' }), 'document')
   // A reader who picked dark themselves keeps it while the host is light.
-  assert.equal(effectiveTheme({ dark: false, lightPick: 'dark', requested: 'legal' }), 'dark')
+  assert.equal(effectiveTheme({ dark: false, lightPick: 'dark', requested: 'document' }), 'dark')
   // Unknown names count as absent and fall through to the next source.
-  assert.equal(effectiveTheme({ dark: false, lightPick: 'neon', requested: 'legal' }), 'legal')
+  assert.equal(effectiveTheme({ dark: false, lightPick: 'neon', requested: 'document' }), 'document')
   assert.equal(effectiveTheme({ dark: false, requested: 'neon' }), undefined)
   assert.equal(effectiveTheme({ dark: false, lightPick: 'dark' }), 'dark')
   assert.equal(effectiveTheme({ dark: false }), undefined)
@@ -328,12 +328,12 @@ test('effectiveTheme: a dark host wins; a light host keeps the pick or the call'
 })
 
 test('readerPick: only a known themechange while the host is light is remembered', () => {
-  assert.equal(readerPick({ type: 'themechange', theme: 'modern' }, false), 'modern')
+  assert.equal(readerPick({ type: 'themechange', theme: 'document' }, false), 'document')
   assert.equal(readerPick({ type: 'themechange', theme: 'dark' }, false), 'dark')
   // A pick made in a dark host is the host's mode talking, not the reader's light-mode choice.
-  assert.equal(readerPick({ type: 'themechange', theme: 'modern' }, true), undefined)
+  assert.equal(readerPick({ type: 'themechange', theme: 'document' }, true), undefined)
   // Unknown events and themes are ignored.
-  assert.equal(readerPick({ type: 'kindchange', theme: 'modern' }, false), undefined)
+  assert.equal(readerPick({ type: 'kindchange', theme: 'document' }, false), undefined)
   assert.equal(readerPick({ type: 'themechange', theme: 'neon' }, false), undefined)
   assert.equal(readerPick({ type: 'themechange' }, false), undefined)
   assert.equal(readerPick(null, false), undefined)

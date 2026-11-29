@@ -86,57 +86,57 @@ test('applyThemeTokens is a no-op on document', () => {
   assert.equal(out['--antu-font'], base['--antu-font'])
 })
 
-test('applyThemeTokens overlays accent, canvas, text, line, chrome and fonts on modern', () => {
-  const base = baseVars('modern')
-  assert.equal(base['--antu-accent'], themeOf('modern').color.side1)
+test('applyThemeTokens overlays accent, canvas, text, line, chrome and fonts on dark', () => {
+  const base = baseVars('dark')
+  assert.equal(base['--antu-accent'], themeOf('dark').color.side1)
   const out = applyThemeTokens(base, {
-    accent: '#1a6b4a',
-    canvas: '#f7faf8',
-    text: '#0f172a',
-    textMuted: '#334155',
-    line: '#cbd5e1',
-    chromeBorder: '#94a3b8',
-    chromeBg: 'rgba(255,255,255,0.92)',
+    accent: '#d4a159',
+    canvas: '#0d1117',
+    text: '#f8fafc',
+    textMuted: '#cbd5e1',
+    line: '#2a3444',
+    chromeBorder: '#3a4960',
+    chromeBg: 'rgba(18,23,32,0.92)',
     font: 'Georgia, serif',
     fontHead: '"Source Han Sans SC", sans-serif',
-  }, 'modern')
-  assert.equal(out['--antu-accent'], '#1a6b4a')
-  assert.equal(out['--antu-canvas'], '#f7faf8')
-  assert.equal(out['--antu-bg'], '#f7faf8')
-  assert.equal(out['--antu-text'], '#0f172a')
-  assert.equal(out['--antu-text-2'], '#334155')
-  assert.equal(out['--antu-line'], '#cbd5e1')
-  assert.equal(out['--antu-line-soft'], '#cbd5e1')
-  assert.equal(out['--antu-chrome-border'], '1px solid #94a3b8')
-  assert.equal(out['--antu-chrome-bg'], 'rgba(255,255,255,0.92)')
+  }, 'dark')
+  assert.equal(out['--antu-accent'], '#d4a159')
+  assert.equal(out['--antu-canvas'], '#0d1117')
+  assert.equal(out['--antu-bg'], '#0d1117')
+  assert.equal(out['--antu-text'], '#f8fafc')
+  assert.equal(out['--antu-text-2'], '#cbd5e1')
+  assert.equal(out['--antu-line'], '#2a3444')
+  assert.equal(out['--antu-line-soft'], '#2a3444')
+  assert.equal(out['--antu-chrome-border'], '1px solid #3a4960')
+  assert.equal(out['--antu-chrome-bg'], 'rgba(18,23,32,0.92)')
   assert.equal(out['--antu-font'], 'Georgia, serif')
   assert.equal(out['--antu-font-head'], '"Source Han Sans SC", sans-serif')
 })
 
 test('a canvas that fails contrast against theme ink is dropped', () => {
-  assert.equal(canvasOverrideOk('modern', '#0f172a'), false)
-  const base = baseVars('modern')
-  const out = applyThemeTokens(base, { canvas: '#0f172a', accent: '#1a6b4a' }, 'modern')
+  assert.equal(canvasOverrideOk('dark', '#ffffff'), false)
+  const base = baseVars('dark')
+  const out = applyThemeTokens(base, { canvas: '#ffffff', accent: '#d4a159' }, 'dark')
   assert.equal(out['--antu-canvas'], base['--antu-canvas'])
-  assert.equal(out['--antu-accent'], '#1a6b4a')
+  assert.equal(out['--antu-accent'], '#d4a159')
 })
 
 test('host text is used when judging canvas contrast against ink', () => {
-  // Dark canvas fails against modern's dark ink; a light host text alone is not enough —
-  // modern side2 also fails on #0f172a, so canvas still drops.
-  assert.equal(canvasOverrideOk('modern', '#0f172a'), false)
-  assert.equal(canvasOverrideOk('modern', '#0f172a', '#f8fafc'), false)
-  const base = baseVars('modern')
-  const out = applyThemeTokens(base, { canvas: '#f7faf8', text: '#0f172a' }, 'modern')
-  assert.equal(out['--antu-canvas'], '#f7faf8')
-  assert.equal(out['--antu-text'], '#0f172a')
+  // Light canvas fails against dark's light ink; a dark host text alone is not enough —
+  // dark side2 also fails on #ffffff, so canvas still drops.
+  assert.equal(canvasOverrideOk('dark', '#ffffff'), false)
+  assert.equal(canvasOverrideOk('dark', '#ffffff', '#0f172a'), false)
+  const base = baseVars('dark')
+  const out = applyThemeTokens(base, { canvas: '#0d1117', text: '#f8fafc' }, 'dark')
+  assert.equal(out['--antu-canvas'], '#0d1117')
+  assert.equal(out['--antu-text'], '#f8fafc')
 })
 
 test('text that fails contrast against canvas is dropped', () => {
-  const base = baseVars('modern')
-  const out = applyThemeTokens(base, { text: '#f8fafc', canvas: '#ffffff' }, 'modern')
+  const base = baseVars('dark')
+  const out = applyThemeTokens(base, { text: '#0f172a', canvas: '#0d1117' }, 'dark')
   assert.equal(out['--antu-text'], base['--antu-text'])
-  assert.equal(out['--antu-canvas'], '#ffffff')
+  assert.equal(out['--antu-canvas'], '#0d1117')
 })
 
 test('mergeThemeTokens merges colours and fonts, clears null keys', () => {

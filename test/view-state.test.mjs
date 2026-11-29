@@ -59,7 +59,7 @@ test('presetAt maps a view path to the preset shape the viewer page uses', () =>
 
 test('a valid view state passes at every level', () => {
   const good = {
-    theme: 'legal',
+    theme: 'dark',
     lang: 'zh',
     shell: { headerFolded: true, dockFolded: false },
     view: { flow: { states: true, conditions: false, detail: true, mainLine: false, stages: true, rules: false, orientation: 'horizontal', linkStyle: 'curved' }, route: { labels: true, states: false } },
@@ -71,7 +71,7 @@ test('a valid view state passes at every level', () => {
 
 test('an unknown key or a wrong value names the field and what is allowed', () => {
   assert.equal(viewStateProblem({ nope: true }, 'options.locked'), 'options.locked.nope is not an option: theme, lang, shell, view')
-  assert.equal(viewStateProblem({ theme: 'neon' }, 'options.locked'), 'options.locked.theme must be one of: document, modern, legal, dark')
+  assert.equal(viewStateProblem({ theme: 'neon' }, 'options.locked'), 'options.locked.theme must be one of: document, dark')
   assert.equal(viewStateProblem({ lang: 'fr' }, 'options.locked'), 'options.locked.lang must be one of: zh, en')
   assert.equal(viewStateProblem({ shell: { headerFolded: 'yes' } }, 'options.locked'), 'options.locked.shell.headerFolded must be a boolean')
   assert.equal(viewStateProblem({ shell: { nope: true } }, 'options.locked'), 'options.locked.shell.nope is not an option: headerFolded, dockFolded')
@@ -111,7 +111,7 @@ test('normalizeInitial moves the alias to its full path, keeping an explicit she
   assert.deepEqual(normalizeInitial({ headerFolded: true }), { shell: { headerFolded: true } })
   assert.deepEqual(normalizeInitial({ headerFolded: true, shell: { dockFolded: false } }), { shell: { dockFolded: false, headerFolded: true } })
   assert.deepEqual(normalizeInitial({ headerFolded: true, shell: { headerFolded: false } }), { shell: { headerFolded: false } }, 'an explicit shell.headerFolded wins')
-  assert.deepEqual(normalizeInitial({ theme: 'legal' }), { theme: 'legal' })
+  assert.deepEqual(normalizeInitial({ theme: 'dark' }), { theme: 'dark' })
   assert.deepEqual(normalizeInitial({}), {})
   assert.equal(normalizeInitial(undefined), undefined)
 })
@@ -180,13 +180,13 @@ test('a persisting store keeps a refused write in an overlay and lets the allowe
   const store = { read: () => ({ theme: 'document', lang: 'en' }), write: (patch) => writes.push(patch) }
 
   const off = persistingStore(store, false)
-  off.write({ theme: 'legal' })
+  off.write({ theme: 'dark' })
   assert.deepEqual(writes, [], 'persist false writes nothing to the store')
-  assert.deepEqual(off.read(), { theme: 'legal', lang: 'en' }, 'the overlay is read back on top')
+  assert.deepEqual(off.read(), { theme: 'dark', lang: 'en' }, 'the overlay is read back on top')
 
   const some = persistingStore(store, ['theme'])
-  some.write({ theme: 'legal', lang: 'zh' })
-  assert.deepEqual(writes, [{ theme: 'legal' }], 'only the allowed key reaches the store')
+  some.write({ theme: 'dark', lang: 'zh' })
+  assert.deepEqual(writes, [{ theme: 'dark' }], 'only the allowed key reaches the store')
   assert.deepEqual(some.read(), { theme: 'document', lang: 'zh' }, 'the allowed write went to the store (the spy does not change its read); the refused one comes from the overlay')
 
   const flow = persistingStore(store, ['view.flow'])
@@ -205,7 +205,7 @@ test('a persisting store keeps a refused write in an overlay and lets the allowe
 
   const mixed = persistingStore(store, ['theme'])
   mixed.write({ lang: 'zh' })
-  mixed.write({ theme: 'legal' })
+  mixed.write({ theme: 'dark' })
   assert.deepEqual(mixed.read(), { theme: 'document', lang: 'zh' }, 'the overlay sits on top of whatever the store now holds')
 
   const factOnly = persistingStore(store, ['view.fact'])

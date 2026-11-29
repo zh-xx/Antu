@@ -7,7 +7,7 @@ const RELATIONS = ['equity', 'control', 'contract', 'debt', 'guarantee', 'kinshi
 
 test('the document theme is the default and every id is known', () => {
   assert.equal(DEFAULT_THEME, 'document')
-  assert.deepEqual(THEME_IDS, ['document', 'modern', 'legal', 'dark'])
+  assert.deepEqual(THEME_IDS, ['document', 'dark'])
   for (const id of THEME_IDS) assert.ok(isTheme(id))
   assert.equal(isTheme('neon'), false)
   assert.equal(themeOf('neon').id, DEFAULT_THEME)
@@ -68,7 +68,7 @@ test('only the dark theme has a dark scheme, and it carries the colours the shel
   assert.deepEqual(THEME_IDS.filter((id) => THEMES[id].scheme === 'dark'), ['dark'])
   for (const id of THEME_IDS) for (const k of ['dots', 'mini', 'miniGhost', 'exportBg', 'labelBg']) assert.ok(THEMES[id].color[k], `${id}.color.${k}`)
   // a light theme exports on white and leaves the shell as it was
-  for (const id of ['document', 'modern', 'legal']) assert.equal(THEMES[id].color.exportBg, '#ffffff')
+  assert.equal(THEMES.document.color.exportBg, '#ffffff')
 })
 
 test('dark: text, borders and the four procedure states stay readable on the dark ground', () => {

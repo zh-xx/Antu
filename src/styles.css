@@ -18,9 +18,14 @@
   --antu-text-3: #64748b;
   --antu-text-4: #94a3b8;
   --antu-chip: #f1f4f8;
-  --antu-canvas: #fbfcfd;
-  --antu-radius: 8px;
-  --antu-side1: #2f6fed;
+  --antu-canvas: #ffffff;
+  --antu-surface: #ffffff;
+  --antu-card-border: #555555;
+  --antu-radius: 2px;
+  --antu-rim: transparent;
+  --antu-node-shadow: none;
+  --antu-svg-shadow: none;
+  --antu-side1: #1e1e1e;
   --antu-side2: #e5484d;
   /* Host highlight / brand mark; themeVars defaults it to side1 (issue 293) */
   --antu-accent: var(--antu-side1);
@@ -435,7 +440,8 @@
 /* 底部一行：左边时间，右边来源的有无 */
 .antu-card-time {
   font-size: var(--antu-type-meta);
-  color: var(--antu-text-3);
+  font-weight: 500;
+  color: var(--antu-text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -468,22 +474,21 @@
      样式里不再写第二遍，避免两处数字对不上 */
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   /* 内边距来自 core/cardGeometry.js（经 CSS 变量传入）：
      它同时决定「摘要一行能放几个字」，不能在这里另写一个数 */
   padding: var(--antu-card-pad-y, 11px) var(--antu-card-pad-x, 13px);
-  background: var(--antu-bg, #fff);
-  /* 一整圈边框，不用左侧那根彩色细条：
-     那种做法太像模板拼出来的东西了，而且把圆角矩形切掉了一块。
-     边框比所有辅助线都深（引线 var(--antu-text-4)、轴线 var(--antu-axis)、格线 var(--antu-text-4)），
-     卡片才是图里的主角。 */
-  border: 1.5px solid var(--antu-axis);
-  border-radius: var(--antu-radius);
+  background: var(--antu-surface, var(--antu-bg, #fff));
+  border: 1px solid var(--antu-card-border, var(--antu-axis));
+  border-radius: var(--antu-pill-radius, 2px);
+  box-shadow: inset 0 1px 0 var(--antu-rim, transparent), var(--antu-node-shadow, none);
   font-size: var(--antu-type-label);
   color: var(--antu-text);
   cursor: pointer;
   transition: box-shadow .15s ease-out, transform .15s ease-out, border-color .15s ease-out;
 }
+.antu-card.g0 { border-top: 2px solid var(--antu-side1); }
+.antu-card.g1 { border-top: 2px solid var(--antu-side2); }
 /* 悬停中的卡片连同它的浮层一起抬到最上层。
    React Flow 给每个节点都设了内联的 z-index: 0，谁在后面谁盖住谁；
    而浮层是长在卡片节点里面的，出不去这个层叠上下文。
@@ -537,17 +542,19 @@
 }
 .antu-card-actors { display: flex; flex-wrap: wrap; gap: 4px; }
 
-/* 底部一行：左边时间，右边来源的有无 */
+/* 顶部时间眉标行：左边等宽时间，右边来源的有无 */
 .antu-card-foot {
-  margin-top: auto;
+  margin-bottom: 1px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
+.antu-card.g0 .antu-card-time { color: var(--antu-side1); }
 .antu-card-time {
   font-size: var(--antu-type-meta);
-  color: var(--antu-text-3);
+  font-weight: 500;
+  color: var(--antu-text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -1209,7 +1216,7 @@
   outline: none;
 }
 .antu-pn-svg { position: absolute; left: 0; top: 0; overflow: visible; }
-.antu-pn-shape { transition: stroke .15s, filter .15s; }
+.antu-pn-shape { filter: var(--antu-svg-shadow, none); transition: stroke .15s, filter .15s; }
 
 .antu-pn:hover .antu-pn-shape { filter: drop-shadow(0 3px 8px rgba(var(--antu-shadow-rgb, 15, 23, 42), .12)); }
 .react-flow__node-pnode:hover { z-index: 10 !important; }
@@ -1270,12 +1277,13 @@
 .antu-plabel {
   position: absolute;
   box-sizing: border-box;
-  padding: 1px 6px;
-  border-radius: min(4px, var(--antu-pill-radius, 4px));
+  padding: 0 6px;
+  border: 1px solid var(--antu-line);
+  border-radius: min(3px, var(--antu-pill-radius, 3px));
   /* Opaque chip: on-line labels must hide the stroke under the text (not see-through). */
-  background: var(--antu-label-bg, var(--antu-canvas, #fff));
+  background: var(--antu-surface, var(--antu-label-bg, var(--antu-canvas, #fff)));
   font-size: var(--antu-type-label);
-  line-height: 16px;
+  line-height: 14px;
   color: var(--antu-text);
   text-align: center;
   overflow-wrap: break-word;
@@ -1298,19 +1306,22 @@
   position: absolute;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 12px 0 8px;
+  gap: 6px;
+  height: 20px;
+  padding: 0 6px 0 8px;
+  border-left: 2px solid var(--antu-side1);
+  background: transparent;
   font-size: var(--antu-type-label);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
 }
 .antu-pstage-num {
   font-size: var(--antu-type-tag);
-  font-weight: 700;
-  opacity: 0.75;
+  font-weight: 600;
+  opacity: 0.65;
   font-variant-numeric: tabular-nums;
   flex: none;
 }
@@ -1417,7 +1428,7 @@
 }
 .antu-rn.is-dim { opacity: .35; }
 .antu-rn-svg { position: absolute; left: 0; top: 0; overflow: visible; }
-.antu-rn-shape { transition: stroke .15s, filter .15s; }
+.antu-rn-shape { filter: var(--antu-svg-shadow, none); transition: stroke .15s, filter .15s; }
 .antu-rn:hover .antu-rn-shape { filter: drop-shadow(0 3px 8px rgba(var(--antu-shadow-rgb, 15, 23, 42), .12)); }
 .antu-rn.is-lit .antu-rn-shape { filter: drop-shadow(0 0 6px var(--antu-text-3)); }
 .react-flow__node-rnode:hover { z-index: 10 !important; }
@@ -1487,8 +1498,11 @@
 .antu-rgroups-svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .antu-rgroup-name {
   position: absolute;
-  font-weight: 650;
-  line-height: 18px;
+  padding-left: 7px;
+  border-left: 1.5px solid var(--antu-side1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1512,7 +1526,7 @@
 }
 .antu-jn.is-dim { opacity: .35; }
 .antu-jn-svg { position: absolute; left: 0; top: 0; overflow: visible; }
-.antu-jn-shape { transition: stroke .15s, filter .15s; }
+.antu-jn-shape { filter: var(--antu-svg-shadow, none); transition: stroke .15s, filter .15s; }
 .antu-jn:hover .antu-jn-shape { filter: drop-shadow(0 3px 8px rgba(var(--antu-shadow-rgb, 15, 23, 42), .12)); }
 .antu-jn.is-lit .antu-jn-shape { filter: drop-shadow(0 0 6px var(--antu-text-3)); }
 .react-flow__node-jnode:hover { z-index: 10 !important; }

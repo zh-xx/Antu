@@ -2591,7 +2591,7 @@ async function checkRenderProcedure(sampleFile) {
       const firstStep = sizeOf(layout.nodes.find((n) => n.data.node.kind === 'step').data.node)
       eq('a step box has its design size', [shapes.step?.w, shapes.step?.h], [firstStep.w, firstStep.h])
       eq('every decision is drawn as a diamond', shapes.decisionPolygon, shapes.decisions)
-      eq('every end has its second ring', shapes.endRings, shapes.ends)
+      eq('end nodes have no decorative second ring (issue 350)', shapes.endRings, 0)
       eq('every link ends in an arrowhead', shapes.arrows, layout.connections.length)
       eq('negative outcomes are coloured as such', shapes.negative, spec.nodes.filter((n) => n.outcome === 'negative').length)
       eq('every shape and link carries its paint as SVG attributes (so the export keeps it)', shapes.unpainted, 0)
@@ -2778,7 +2778,7 @@ async function checkRenderRelationship(sampleFile) {
     for (const kind of new Set(spec.entities.map((e) => e.kind))) {
       eq(`entities of kind ${kind} are drawn`, await count(`.antu-rn.k-${kind}`), spec.entities.filter((e) => e.kind === kind).length)
     }
-    eq('a government organ has its second ring', await count('.antu-rn.k-government .antu-rn-ring'), spec.entities.filter((e) => e.kind === 'government').length)
+    eq('government organs have no decorative second ring (issue 350)', await count('.antu-rn.k-government .antu-rn-ring'), 0)
     // Paint as attributes, so the exported image keeps it (see palette.js)
     truthy(
       'entity outlines and link lines carry their paint as attributes',
