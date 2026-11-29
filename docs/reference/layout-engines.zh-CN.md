@@ -33,14 +33,14 @@
 
 ## 二、案图每种画法今天用什么
 
-十三种画法。**真正用到 ELK 的只有三处**；其余十种是案图自己的几何规则。
+十三种画法。**真正用到 ELK 的只有两处**（`relationship/graph` 与 `justification/tree`）；其余十一种（含 `procedure/flow`）是案图自己的几何规则。
 
 | 大类 | 画法 | 引擎 / 规则 | 入口 |
 |---|---|---|---|
 | 事实 | `timeline` | 自研网格（行=时间槽；列=阵营×当事人） | `src/renderers/fact/timeline/layout.js`、`grid.js` |
 | 事实 | `chronicle` | 自研单列脊线（时间 · 脊 · 卡片） | `src/renderers/fact/chronicle/layout.js` |
 | 事实 | `scale` | 自研比例时间轴 + 泳道 | `src/renderers/fact/scale/layout.js` |
-| 程序 | `flow` | 默认每阶段 **ELK layered**；可选 **Mainline-first** 原型（`fields.engine = 'mainline'` / 「关于这张图」里的开关，#190）钉直主干再挂支线，该路径不用 ELK；打开「阶段」时沿笔直主干排布同轴楼层式阶段框，关掉 / 无阶段数据 → 隐藏外框 | `layout.js`、`columns.js`、`mainline.js`、`stackedStages.js`、`cellGrid.js`、`spine.js`、`elk.js`、`router.js`、`straighten.js`、`polish.js` |
+| 程序 | `flow` | **Mainline-first**（#190 起唯一引擎，**不用 ELK**）：在整数格网上钉直主干、两侧挂支线；打开「阶段」时沿主干排布同轴楼层式阶段框，关掉 / 无阶段数据 → 隐藏外框 | `layout.js`、`mainline.js`、`stackedStages.js`、`cellGrid.js`、`spine.js`、`router.js`、`straighten.js`、`polish.js` |
 | 程序 | `route` | 自研主线优先（**不用 ELK**）：主线从左到右，支线往下挂 | `src/renderers/procedure/route/layout.js` |
 | 关系 | `graph` | **按阵营分块 ELK layered**；阵营横排；关系线由案图正交路由 | `src/renderers/relationship/graph/layout.js` |
 | 关系 | `focus` | 自研环层；孤岛排在下方 | `src/renderers/relationship/focus/layout.js` |
@@ -70,7 +70,7 @@
 仓库里没有单独的 ELK 可视化调试器。调法是：选项 + 语料检验。
 
 1. **一道门。** `elk.js` 里的 `elkLayoutSync` 直接打 elkjs 的 FakeWorker 分发器，同一 tick 出结果。命令行、MCP `antu_layout`、单元测试、渲染都保持同步。走的是内部接口，所以版本钉死，测试每次都会跑到。
-2. **调的是选项，不是 GUI。** 每次调用设 `layoutOptions`（layered、方向、间距、标签留白、主线拉直优先级）。流程图会试几种 `nodePlacement`，留下弯最少的（见 `columns.js` / `layout.js`）。
+2. **调的是选项，不是 GUI。** 每次调用设 `layoutOptions`（layered、方向、间距、标签留白、优先级）。`relationship/graph` 与 `justification/tree` 按阵营 / 争点分组调用 ELK，再横排拼接。
 3. **考卷是真实例子。** `examples/` 与 `test/procedure-layout.test.mjs` 等钉死交叉、重叠、主线几何。
 4. **ELK 之后还有收拾。** straighten / polish / 正交路由修的是全局摆位留下的问题，是案图自己的代码。
 
@@ -91,7 +91,7 @@
 | yFiles 等商用正交套件 | 分层 + 正交 | 用不上 | 授权成本 |
 | AntV G6 / cytoscape 当画布壳 | 多种插件 | 用不上 | 画布已是 React Flow；布局是另一层 |
 
-程序 **flow** 已有 Mainline-first 旁路原型（`fields.engine = 'mainline'`，见 `mainline.js`）。对照：`node tools/layout-scan/run.mjs`。在计量翻转之前默认仍是 ELK。用另一家**分层**第三方引擎换掉 ELK，很难在这份语料上打赢它。
+程序 **flow** 已全面切换为 **Mainline-first**（见 `mainline.js`，#190），并已移除程序流程图里的 ELK 路径；`elkjs` 与 `elk.js` 仅保留供关系图（`relationship/graph`）与证成树（`justification/tree`）使用。指标扫描：`node tools/layout-scan/run.mjs`。
 
 ---
 
@@ -110,8 +110,8 @@
 
 ## 六、不在本文范围
 
-- 在语料门槛通过前，把 flowchart **默认**翻成 Mainline-first（#190）。原型需显式打开（`fields.engine = 'mainline'` / 「关于这张图」里的 **ELK / Mainline**）；并行期成对称呼：**current layout**（现行：ELK + polish）与 **Mainline-first**。`route` 已是另一套主线优先读法。
-- 在没有像当初选 ELK 那样**用同一语料测过**之前，再加第二个第三方布局依赖。
+- 在关系图（`relationship/graph`）或证成树（`justification/tree`）尚未有经过语料验证的替代方案前，移除 `elkjs`。
+- 在没有像当初那样**用同一语料测过**之前，再加第二个第三方布局依赖。
 - React Flow 特性 → [`docs/reference/react-flow-features.zh-CN.md`](react-flow-features.zh-CN.md)；主题、纸张、JSON 规范 → `spec/`。
 
 英文权威稿：[layout-engines.md](layout-engines.md)。

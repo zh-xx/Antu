@@ -199,36 +199,49 @@ export function orthoRoutesFromPort(port, b, fromBox = null, outGap = 28) {
   const outToward = port[0] + (toRight ? outGap : -outGap)
   const outAway = port[0] + (toRight ? -outGap : outGap)
   const midX = (port[0] + sideEnter[0]) / 2
+  const fcx = fromBox ? fromBox.x + fromBox.w / 2 : port[0]
+  const fcy = fromBox ? fromBox.y + fromBox.h / 2 : port[1]
+  // Outward x clear of fromBox's right/left edge when stepping horizontally before turning N/S.
+  const clearOutX = fromBox
+    ? port[0] >= fcx
+      ? fromBox.x + fromBox.w + 16
+      : fromBox.x - 16
+    : outToward
+  const canLeaveUp = !fromBox || port[1] <= fcy + 0.5
+  const canLeaveDown = !fromBox || port[1] >= fcy - 0.5
   /** @type {number[][][]} */
   const routes = [
-    [port, [sideEnter[0], port[1]], sideEnter],
     [port, [port[0], sideEnter[1]], sideEnter],
     [port, [outToward, port[1]], [outToward, sideEnter[1]], sideEnter],
     [port, [outAway, port[1]], [outAway, sideEnter[1]], sideEnter],
     [port, [midX, port[1]], [midX, sideEnter[1]], sideEnter],
-    [port, [port[0], bcy], sideEnter],
-    // Enter top / bottom (useful when the target sits beside a crowded same-row sibling).
-    [port, [port[0], enterN[1]], enterN],
-    [port, [outToward, port[1]], [outToward, enterN[1]], enterN],
-    [port, [port[0], enterS[1]], enterS],
-    [port, [outToward, port[1]], [outToward, enterS[1]], enterS],
   ]
+  // Enter top / bottom cleanly along the vertical normal (never riding b's top/bottom border).
+  if (port[1] <= enterN[1] - 11) {
+    routes.push([port, [bcx, port[1]], enterN])
+  }
+  if (port[1] >= enterS[1] + 11) {
+    routes.push([port, [bcx, port[1]], enterS])
+  }
   if (Math.abs(port[1] - sideEnter[1]) < 1) routes.unshift([port, sideEnter])
 
-  // Rail above / below source (and target) — clears same-row boxes that block a mid-Y run.
+  // Rail above / below source (and target) — clears same-row boxes that block a mid-Y run,
+  // entering b cleanly through its N/S face (never dropping along b's side border).
   const top = Math.min(fromBox ? fromBox.y : port[1], b.y)
   const bot = Math.max(fromBox ? fromBox.y + fromBox.h : port[1], b.y + b.h)
   for (const gap of [24, 40, 64, 88]) {
     const railAbove = top - gap
     const railBelow = bot + gap
-    const enterTopish = toRight ? enterW : enterE
-    routes.push(
-      [port, [port[0], railAbove], [enterTopish[0], railAbove], enterTopish],
-      [port, [port[0], railBelow], [enterTopish[0], railBelow], enterTopish],
-      // Drop onto the target's near vertical face from the rail (matches classic outer U).
-      [port, [port[0], railAbove], [b.x + (toRight ? 0 : b.w), railAbove], [b.x + (toRight ? 0 : b.w), bcy]],
-      [port, [port[0], railBelow], [b.x + (toRight ? 0 : b.w), railBelow], [b.x + (toRight ? 0 : b.w), bcy]],
-    )
+    if (canLeaveUp) {
+      routes.push([port, [port[0], railAbove], [bcx, railAbove], enterN])
+    } else {
+      routes.push([port, [clearOutX, port[1]], [clearOutX, railAbove], [bcx, railAbove], enterN])
+    }
+    if (canLeaveDown) {
+      routes.push([port, [port[0], railBelow], [bcx, railBelow], enterS])
+    } else {
+      routes.push([port, [clearOutX, port[1]], [clearOutX, railBelow], [bcx, railBelow], enterS])
+    }
   }
   return routes
 }

@@ -15,21 +15,14 @@
 //  Who does what:
 //    ① back edges (DFS) and ② the main line are recognised here: they are meaning
 //      (dashed loops, the highlighted main line), not geometry
-//    ③ placement and routing are ELK's layered algorithm (elk.js): layering, crossing
-//      minimisation, node placement, orthogonal routing, and room for the condition labels.
-//      Each stage is a box holding its nodes (an ELK compound node); main-line edges get
-//      priority, so they stay straight
-//    ④ stage spans are read off the stage boxes, for the rule lane
-//    ⑤ the rule lane is placed beside the node field
-//
-//  The hand-written layering and router this replaced gave 12 and 38 crossings on
-//  contracts 01 and 03; ELK gives 0 and 2 (see elk.js).
+//    ③ placement and routing are Mainline-first (mainline.js): pin a straight spine,
+//      hang branches on an integer cell lattice, stack stage bands along the flow
+//      (stackedStages.js), and route links clear of nodes and stage titles
+//    ④ the rule table is placed beneath the diagram (ruleTable.js)
 // ============================================================
 
 import { validateProcedure, hintsOfProcedure } from './rules.js'
-import { elkLayoutSync } from './elk.js'
-import { straighten, linkCost } from './straighten.js'
-import { layoutColumnsGen, titleBoxOf, bookmarkBoxOf } from './columns.js'
+import { bookmarkBoxOf } from './columns.js'
 import {
   layoutMainlineGen,
   economyRepath,
@@ -42,7 +35,6 @@ import {
 import { pathClear, pathCrossCount, findCollinearAmbiguities } from './hangSpineRoute.js'
 import { applyStackedStageBands } from './stackedStages.js'
 import { analyseProcedureGraph, edgeKey } from './spine.js'
-import { polishLinks } from './polish.js'
 import { edgesOf } from './router.js'
 import { layoutRuleTable } from './ruleTable.js'
 import { buildFlowCellGrid, alignStageBoxesToCellGrid } from './cellGrid.js'
@@ -50,13 +42,8 @@ import { buildFlowCellGrid, alignStageBoxesToCellGrid } from './cellGrid.js'
 import { textEm } from '../../fact/cardGeometry.js'
 import {
   PAD,
-  LAYER_GAP,
-  NODE_GAP,
   CORNER_R,
   CURVE_R,
-  STAGE_PAD_TOP,
-  STAGE_PAD,
-  STAGE_TITLE_FONT,
   LABEL_FONT,
   LABEL_LINE,
   LABEL_PAD_X,
@@ -195,6 +182,37 @@ export function labelBox(text, maxW = LABEL_MAX_W) {
  * }} args
  */
 /**
+ * Run a vertical-frame geometry pass (settleGeometryPasses / separateNearParallelCorridors)
+ * on real coordinates: when horizontal (`vertical === false`), transpose to vertical frame
+ * before running and transpose back afterward so flow/cross axes never invert.
+ * @param {Map<string, { x: number, y: number, w: number, h: number }>} placed
+ * @param {object[]} connections
+ * @param {boolean} vertical
+ * @param {(p: Map<string, { x: number, y: number, w: number, h: number }>, conns: object[]) => void} fn
+ */
+function runInVerticalFrame(placed, connections, vertical, fn) {
+  if (vertical) {
+    fn(placed, connections)
+    return
+  }
+  const flipBox = (r) => ({ ...r, x: r.y, y: r.x, w: r.h, h: r.w })
+  const flipPt = ([x, y]) => [y, x]
+  const vPlaced = new Map([...placed].map(([id, r]) => [id, flipBox(r)]))
+  for (const c of connections) {
+    c.points = (c.points ?? []).map(flipPt)
+    if (c.labelAt) c.labelAt = { x: c.labelAt.y, y: c.labelAt.x }
+    if (c.labelSize) c.labelSize = { width: c.labelSize.height, height: c.labelSize.width }
+  }
+  fn(vPlaced, connections)
+  for (const [id, r] of vPlaced) placed.set(id, flipBox(r))
+  for (const c of connections) {
+    c.points = (c.points ?? []).map(flipPt)
+    if (c.labelAt) c.labelAt = { x: c.labelAt.y, y: c.labelAt.x }
+    if (c.labelSize) c.labelSize = { width: c.labelSize.height, height: c.labelSize.width }
+  }
+}
+
+/**
  * Repair nodes whose centres drifted off the cell lattice (>1px). Snap to the nearest
  * free cell centre, then re-route incident edges with settleGeometryPasses.
  * @param {Map<string, { x: number, y: number, w: number, h: number }>} placed
@@ -289,7 +307,9 @@ function snapNodesToCellGrid(placed, connections, cellGrid, vertical, diamonds, 
     }
   }
   if (!moved) return
-  settleGeometryPasses(placed, connections, diamonds, spineIds, pills, vertical)
+  runInVerticalFrame(placed, connections, vertical, (p, conns) => {
+    settleGeometryPasses(p, conns, diamonds, spineIds, pills, vertical)
+  })
   ensureConnectionLabels(connections, [...placed.values()], [], [], { force: true, preferOnLine: true })
 }
 
@@ -474,298 +494,36 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
   const nodes = spec.nodes.filter((n) => !ruleEnds.has(n.id))
   const ids = nodes.map((n) => n.id)
 
-  // ③ ELK. Each stage is a box (an ELK compound node) holding its nodes, drawn with its title:
-  // the grouping reads at a glance, and ELK routes links across the boxes and keeps labels
-  // clear of them. A node with no stage stays outside every box.
+  // ③ Mainline-first layout (issue 190): pin a straight spine on an integer cell lattice,
+  // hang branches beside it, and when Stages is on stack stage bands along the flow.
   const showStages = fields?.stages !== false && stageById.size > 0
   const showDetail = fields?.detail === true
   const presentStages = (spec.stages ?? []).filter((st) => nodes.some((n) => n.stageId === st.id))
-  const leaf = (n) => {
-    const { w, h } = sizeOf(n, showDetail)
-    return { id: n.id, width: w, height: h, layoutOptions: {} }
-  }
-  // Spacing is read per parent: without repeating it here, the inside of a box would fall
-  // back to ELK's defaults and be laid out looser than the rest
-  const spacing = {
-    'elk.spacing.nodeNode': String(NODE_GAP),
-    'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYER_GAP),
-    'elk.spacing.edgeNode': '16',
-    'elk.spacing.edgeEdge': '10',
-    'elk.spacing.edgeLabel': '4',
-    'elk.layered.spacing.edgeNodeBetweenLayers': '16',
-  }
-  const stageBoxOptions = {
-    ...spacing,
-    'elk.padding': `[top=${STAGE_PAD_TOP},left=${STAGE_PAD},bottom=${STAGE_PAD},right=${STAGE_PAD}]`,
-  }
-  const buildGraph = (withStages, placement) => ({
-    id: 'root',
-    layoutOptions: {
-      'elk.algorithm': 'layered',
-      'elk.direction': vertical ? 'DOWN' : 'RIGHT',
-      'elk.padding': '[top=0,left=0,bottom=0,right=0]',
-      'elk.edgeRouting': 'ORTHOGONAL',
-      ...spacing,
-      'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
-      // How nodes are placed across the flow: tried several ways, see PLACEMENTS below
-      ...placement,
-      // Keep the order the author wrote nodes and edges in wherever it costs no crossing: the
-      // same JSON always gives the same picture. (Not for cycle breaking: back edges arrive
-      // already reversed, and the MODEL_ORDER breaker would reverse any edge that points at a
-      // node written earlier, loop or not; a node appended at the end of the list then turned
-      // the main line upside down.)
-      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-      'elk.edgeLabels.inline': 'false',
-      // An end reached only through rules has no edge at all; ELK would lay it out as a
-      // separate component beside the diagram and ignore its "last layer" constraint
-      'elk.separateConnectedComponents': 'false',
-      // Stage boxes: links cross box borders, laid out as one graph; coordinates all absolute
-      'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-      'elk.json.shapeCoords': 'ROOT',
-      'elk.json.edgeCoords': 'ROOT',
-    },
-    children: withStages
-      ? [
-          ...presentStages.map((st) => ({
-            id: `stage:${st.id}`,
-            layoutOptions: stageBoxOptions,
-            children: nodes.filter((n) => n.stageId === st.id).map(leaf),
-          })),
-          ...nodes.filter((n) => !presentStages.some((st) => st.id === n.stageId)).map(leaf),
-        ]
-      : nodes.map(leaf),
-    // Back edges go in reversed. The loops were already recognised in step ①; handing ELK a
-    // graph with no cycle means its own cycle breaking has nothing to decide, so the result
-    // cannot depend on the order the nodes happen to be written in. The points are flipped
-    // back below.
-    edges: groups.map((g, i) => ({
-      id: `g${i}`,
-      sources: [g.isBack ? g.to : g.from],
-      targets: [g.isBack ? g.from : g.to],
-      labels: g.label ? [{ id: `l${i}`, text: g.label, ...labelBox(g.label) }] : [],
-      layoutOptions: g.isMain
-        ? { 'elk.layered.priority.straightness': '10', 'elk.layered.priority.direction': '10' }
-        : {},
-    })),
-  })
   const diamonds = new Set(nodes.filter((n) => n.kind === 'decision').map((n) => n.id))
-
-  // One complete placement: ELK with the given node placement, links read back and
-  // straightened. Returns the node boxes, the stage boxes, the links and the content size.
-  const place = (placement) => {
-    // Any valid JSON must render: if ELK cannot lay the stages out as boxes (a forward edge from a
-    // later stage back into an earlier one can make that impossible), lay out once more without
-    // them rather than fail
-    let laid
-    const boxed = showStages && presentStages.length > 0
-    try {
-      laid = elkLayoutSync(buildGraph(boxed, placement))
-    } catch (err) {
-      if (!boxed) throw err
-      laid = elkLayoutSync(buildGraph(false, placement))
-    }
-
-    // Everything shifts by the padding. Coordinates come back absolute (json.shapeCoords ROOT).
-    const ox = PAD
-    const oy = PAD
-    const placed = new Map()
-    const stageBoxes = []
-    const collect = (list) => {
-      for (const c of list ?? []) {
-        if (c.id.startsWith('stage:')) {
-          const st = stageById.get(c.id.slice('stage:'.length))
-          stageBoxes.push({ stageId: st.id, label: st.label, x: c.x + ox, y: c.y + oy, w: c.width, h: c.height })
-          collect(c.children)
-        } else {
-          placed.set(c.id, { x: c.x + ox, y: c.y + oy, w: c.width, h: c.height })
-        }
-      }
-    }
-    collect(laid.children)
-    const size = { width: laid.width + ox + PAD, height: laid.height + oy + PAD }
-
-    // ELK attaches links to a node's bounding box. A diamond only fills the middle of its box, so
-    // a link leaving the bottom beside the tip would start in the empty corner under a slanted
-    // edge. Slide such an end along its own segment until it meets the diamond's outline; the
-    // segment keeps its direction, it only gets longer.
-    const snapToDiamond = (pt, id) => {
-      if (byId.get(id)?.kind !== 'decision') return pt
-      const b = placed.get(id)
-      const [x, y] = pt
-      const cx = b.x + b.w / 2
-      const cy = b.y + b.h / 2
-      const onTopOrBottom = Math.abs(y - b.y) < 0.5 || Math.abs(y - (b.y + b.h)) < 0.5
-      if (onTopOrBottom) {
-        const dy = (b.h / 2) * (1 - Math.min(1, Math.abs(x - cx) / (b.w / 2)))
-        return [x, y < cy ? cy - dy : cy + dy]
-      }
-      const dx = (b.w / 2) * (1 - Math.min(1, Math.abs(y - cy) / (b.h / 2)))
-      return [x < cx ? cx - dx : cx + dx, y]
-    }
-
-    // Links, straight from ELK's sections. A label comes back as a box (top left and size) that
-    // ELK placed clear of every node; the renderer draws it exactly there.
-    const byEdge = new Map(laid.edges.map((e) => [e.id, e]))
-    const connections = groups.map((g, i) => {
-      const e = byEdge.get(`g${i}`)
-      const sec = e?.sections?.[0]
-      const points = sec
-        ? [sec.startPoint, ...(sec.bendPoints ?? []), sec.endPoint].map((p) => [p.x + ox, p.y + oy])
-        : []
-      // A back edge went in reversed; turn it round so it starts at its source again
-      if (g.isBack) points.reverse()
-      if (points.length >= 2) {
-        points[0] = snapToDiamond(points[0], g.from)
-        points[points.length - 1] = snapToDiamond(points[points.length - 1], g.to)
-      }
-      const lab = e?.labels?.[0]
-      return {
-        id: `c:${g.from}->${g.to}`,
-        from: g.from,
-        to: g.to,
-        kind: g.isBack ? 'back' : g.isMain ? 'main' : 'branch',
-        merged: g.merged,
-        points,
-        d: toPathD(points),
-        label: g.label,
-        labelAt: lab ? { x: lab.x + ox, y: lab.y + oy } : null,
-        labelSize: lab ? { width: lab.width, height: lab.height } : null,
-      }
-    })
-    // Fewer bends than ELK's router leaves: straight first, then one bend (see straighten.js).
-    // Stage titles are obstacles, so a link never runs through a stage's name.
-    const stageTitles = stageBoxes.map((b) => ({
-      x: b.x + STAGE_PAD - 2,
-      y: b.y + 7,
-      w: Math.min(b.w - STAGE_PAD * 2, textEm(b.label) * STAGE_TITLE_FONT + 4),
-      h: 18,
-    }))
-    const straightened = straighten(connections, placed, stageTitles, vertical, diamonds)
-    straightened.forEach((c, i) => {
-      connections[i] = { ...c, d: toPathD(c.points), dCurve: toCurveD(c.points) }
-    })
-    // A route out round the side can reach past ELK's box: the content grows to hold it
-    for (const c of connections) {
-      for (const [x, y] of c.points) {
-        size.width = Math.max(size.width, x + PAD)
-        size.height = Math.max(size.height, y + PAD)
-      }
-      if (c.labelAt && c.labelSize) {
-        size.width = Math.max(size.width, c.labelAt.x + c.labelSize.width + PAD)
-        size.height = Math.max(size.height, c.labelAt.y + c.labelSize.height + PAD)
-      }
-    }
-    return { placed, stageBoxes, stageTitles, connections, size }
-  }
-
-  // Node placement decides how many bends are left: where two nodes are not in line no route is
-  // straight. No one ELK strategy is best for every contract (Brandes–Köpf aligns across the
-  // stage boxes and wins most; network simplex wins where a long branch pulls the main line
-  // aside), so each is tried and the picture with the least bending is kept. ELK is quick
-  // enough for this; on a tie the first one wins, so the choice is stable.
-  const PLACEMENTS = [
-    { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF', 'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED' },
-    { 'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX' },
-    { 'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF' },
-  ]
-  // Current (ELK): stage *data* decides the column path; the Stages *switch* only paints boxes.
-  // Mainline-first (issue 190): always one straight spine (implicit stage). Stages on → stacked
-  // stage bands along the flow after layout (no side-by-side column fold — that broke the spine).
-  const hasStageColumns = presentStages.length > 1 && nodes.every((n) => stageById.has(n.stageId))
-  const useMainline = fields?.engine === 'mainline'
   const mainlineStages = [{ id: '__implicit__', label: '' }]
   const mainlineNodes = nodes.map((n) => ({ ...n, stageId: '__implicit__' }))
-  // The column layout has no `cost` / `stageTitles`, the single graph has; both are read below
+  const realStageById =
+    showStages && nodes.every((n) => n.stageId)
+      ? new Map(nodes.map((n) => [n.id, n.stageId]))
+      : null
   /** @type {any} */
-  let best = null
-  /** @type {'mainline' | 'columns' | 'elk'} */
-  let layoutEngine
-  if (useMainline) {
-    const realStageById =
-      showStages && nodes.every((n) => n.stageId)
-        ? new Map(nodes.map((n) => [n.id, n.stageId]))
-        : null
-    best = yield* layoutMainlineGen({
-      nodes: mainlineNodes,
-      groups,
-      stages: mainlineStages,
-      labelBox: (text) => labelBox(text, MAINLINE_LABEL_MAX_W),
-      vertical,
-      spine,
-      spines,
-      fields,
-      realStageById,
-    })
-    layoutEngine = 'mainline'
-    // Hard validity: never accept known-unsafe mainline ink as a successful layout.
-    // Production chain: routeHangToSpine null → layoutStage stub + routeExhausted → stage
-    // assembly spreads the flag → straighten ({...c}) keeps it → mainlineInkInvalid →
-    // fall back to current engine (columns when stage data folds, else ELK). Completeness
-    // and clearance of that fallback are measured post-return in tests — not assumed hardsafe.
-    // ANTU_FORCE_MAINLINE_EXHAUSTION=1 (CI only): stamp one routeExhausted on the assembled
-    // mainline result so the real mainlineInkInvalid path runs (does not bypass the flag).
-    const forceExhaust =
-      typeof globalThis !== 'undefined' &&
-      /** @type {{ process?: { env?: Record<string, string | undefined> } }} */ (globalThis).process
-        ?.env?.ANTU_FORCE_MAINLINE_EXHAUSTION === '1'
-    if (forceExhaust && best?.connections?.length) {
-      const i = best.connections.findIndex((c) => c.points?.length >= 2)
-      const at = i >= 0 ? i : 0
-      best.connections[at] = { ...best.connections[at], routeExhausted: true }
-    }
-    if (mainlineInkInvalid(best)) {
-      hints.push(
-        'mainline hang→spine exhausted without a clear corridor; fell back to current (ELK/columns) layout — residual mainline ink was not accepted as valid',
-      )
-      if (hasStageColumns) {
-        best = yield* layoutColumnsGen({
-          nodes,
-          groups,
-          stages: presentStages,
-          ruleEnds,
-          labelBox,
-          vertical,
-          fields,
-        })
-        layoutEngine = 'columns'
-      } else {
-        best = null
-        for (const placement of PLACEMENTS) {
-          const tried = place(placement)
-          const cost = tried.connections.reduce((n, c) => n + linkCost(c, tried.placed, diamonds), 0)
-          if (!best || cost < best.cost) best = { ...tried, cost }
-          yield
-        }
-        layoutEngine = 'elk'
-      }
-    }
-  } else if (hasStageColumns) {
-    best = yield* layoutColumnsGen({
-      nodes,
-      groups,
-      stages: presentStages,
-      ruleEnds,
-      labelBox,
-      vertical,
-      fields,
-    })
-    layoutEngine = 'columns'
-  } else {
-    for (const placement of PLACEMENTS) {
-      const tried = place(placement)
-      const cost = tried.connections.reduce((n, c) => n + linkCost(c, tried.placed, diamonds), 0)
-      if (!best || cost < best.cost) best = { ...tried, cost }
-      yield
-    }
-    layoutEngine = 'elk'
-  }
-  // The last passes over the links (polish.js), as in the column layout
-  if (layoutEngine === 'elk') {
-    polishSingle(best, diamonds, vertical, byId)
-    yield
+  const best = yield* layoutMainlineGen({
+    nodes: mainlineNodes,
+    groups,
+    stages: mainlineStages,
+    labelBox: (text) => labelBox(text, MAINLINE_LABEL_MAX_W),
+    vertical,
+    spine,
+    spines,
+    fields,
+    realStageById,
+  })
+  const layoutEngine = 'mainline'
+  if (mainlineInkInvalid(best)) {
+    hints.push('mainline hang→spine exhausted without a clear corridor; residual route emitted')
   }
   const { placed, size } = best
-  if (layoutEngine === 'mainline' && best) {
+  if (best) {
     const canStack =
       showStages && presentStages.length >= 1 && nodes.every((n) => stageById.has(n.stageId))
     if (canStack) {
@@ -793,7 +551,9 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
       if (needsSettle) {
         const pills = new Set(nodes.filter((n) => n.kind === 'start' || n.kind === 'end').map((n) => n.id))
         const allSpine = new Set(best.spineIds ?? spine)
-        settleGeometryPasses(best.placed, best.connections, diamonds, allSpine, pills, vertical)
+        runInVerticalFrame(best.placed, best.connections, vertical, (p, conns) => {
+          settleGeometryPasses(p, conns, diamonds, allSpine, pills, vertical)
+        })
         // Re-grow stageBoxes / size if settle pushed an outer corridor past the band edge
         let minC = Infinity
         let maxC = -Infinity
@@ -836,23 +596,20 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
     // Port-aware ink repair is opt-in (preset field `mainlinePorts` / ANTU_MAINLINE_PORTS=1).
     // The four-port contracts asserted by test/procedure-mainline*.test.mjs are still the
     // default behaviour; this flag is the place to measure the wider port model against them.
-    if (layoutEngine === 'mainline') {
-      const portAware = fields?.mainlinePorts === true
-      if (portAware) {
-        economyRepath(best.placed, best.connections, spineSet, diamonds, vertical)
-        spreadRectPorts(best.placed, best.connections, diamonds)
-      }
+    const portAware = fields?.mainlinePorts === true
+    if (portAware) {
+      economyRepath(best.placed, best.connections, spineSet, diamonds, vertical)
+      spreadRectPorts(best.placed, best.connections, diamonds)
     }
-    // All engines: ELK/columns can leave a chip on a node after polish/size changes; force clear.
     const titles = (best.stageBoxes ?? [])
       .filter((b) => b.stageId !== '__implicit__')
-      .map((b) => (layoutEngine === 'mainline' ? bookmarkBoxOf(b, b.label) : titleBoxOf(b, b.label, vertical)))
+      .map((b) => bookmarkBoxOf(b, b.label))
     ensureConnectionLabels(
       best.connections,
       [...best.placed.values()],
       titles,
       stageBoxes.flatMap((b) => edgesOf(b)),
-      { force: true, preferOnLine: layoutEngine === 'mainline' },
+      { force: true, preferOnLine: true },
     )
   }
   const connections = best.connections.map((c) => ({ ...c, d: toPathD(c.points), dCurve: toCurveD(c.points) }))
@@ -861,7 +618,7 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
   // consumers inherit shifted coordinates (and ruleTable sits under the updated size).
   /** @type {ReturnType<typeof buildFlowCellGrid> | null} */
   let cellGrid = null
-  if (layoutEngine === 'mainline' && best?.placed) {
+  if (best?.placed) {
     cellGrid = buildFlowCellGrid({
       placed: [...best.placed.values()],
       connections,
@@ -888,7 +645,9 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
     const snapSpine = new Set(Array.isArray(best?.spineIds) ? best.spineIds : spine)
     snapNodesToCellGrid(placed, connections, cellGrid, vertical, diamonds, snapPills, snapSpine)
     // Stage-band / origin shifts can reintroduce near-parallel corridors — separate again.
-    separateNearParallelCorridors(placed, connections, diamonds, snapSpine)
+    runInVerticalFrame(placed, connections, vertical, (p, conns) => {
+      separateNearParallelCorridors(p, conns, diamonds, snapSpine)
+    })
     cellGrid = buildFlowCellGrid({
       placed: [...placed.values()],
       connections,
@@ -914,6 +673,30 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
       { force: true, preferOnLine: true },
     )
     for (const c of connections) {
+      if (Array.isArray(c.points) && c.points.length >= 3) {
+        const cleaned = [[c.points[0][0], c.points[0][1]]]
+        for (let i = 1; i < c.points.length; i += 1) {
+          const p = c.points[i]
+          const prev = cleaned[cleaned.length - 1]
+          if (Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 0.5) continue
+          cleaned.push([p[0], p[1]])
+        }
+        let changed = true
+        while (changed && cleaned.length >= 3) {
+          changed = false
+          for (let i = 0; i < cleaned.length - 2; i += 1) {
+            const [a, b, d] = [cleaned[i], cleaned[i + 1], cleaned[i + 2]]
+            const sameX = Math.abs(a[0] - b[0]) < 0.5 && Math.abs(b[0] - d[0]) < 0.5
+            const sameY = Math.abs(a[1] - b[1]) < 0.5 && Math.abs(b[1] - d[1]) < 0.5
+            if (sameX || sameY) {
+              cleaned.splice(i + 1, 1)
+              changed = true
+              break
+            }
+          }
+        }
+        c.points = cleaned
+      }
       c.d = toPathD(c.points)
       c.dCurve = toCurveD(c.points)
     }
@@ -990,7 +773,7 @@ function* layOutProcedureGraph(spec, fields = {}, view, orientation = 'vertical'
   // Mainline may invent a local stage trunk (02 st-3) or pin secondary component spines (B08);
   // paint those as spine too so scanners/UI match input main:true / column trunks.
   const drawnSpine = new Set(spineSet)
-  if (layoutEngine === 'mainline' && Array.isArray(best?.spineIds)) {
+  if (Array.isArray(best?.spineIds)) {
     for (const id of best.spineIds) drawnSpine.add(id)
   }
   const rfNodes = nodes.map((n) => {
@@ -1068,43 +851,4 @@ export function mainlineInkInvalid(best) {
     if (c.routeExhausted) return true
   }
   return false
-}
-
-/**
- * The last passes over the links of the single-graph layout (polish.js), run in the frame polish.js works in (the flow
- * running down): a picture that runs left to right is turned for it and back. Nodes move only across the flow, so the
- * layers read back from the picture stay as they are; the content grows to hold what moved.
- */
-function polishSingle(best, diamonds, vertical, byId) {
-  const R = vertical ? (r) => ({ ...r }) : (r) => ({ ...r, x: r.y, y: r.x, w: r.h, h: r.w })
-  const P = vertical ? (pt) => [...pt] : ([x, y]) => [y, x]
-  const turn = (c) => ({
-    ...c,
-    points: c.points.map(P),
-    labelAt: c.labelAt ? (vertical ? { ...c.labelAt } : { x: c.labelAt.y, y: c.labelAt.x }) : null,
-    labelSize: c.labelSize ? (vertical ? { ...c.labelSize } : { width: c.labelSize.height, height: c.labelSize.width }) : null,
-  })
-  const placed = new Map([...best.placed].map(([id, r]) => [id, R(r)]))
-  const boxes = best.stageBoxes.map(R)
-  const connections = best.connections.map(turn)
-  // A node stays in its stage box; with none, it stays clear of the left (or top) of the picture
-  const free = { x: PAD / 2 - STAGE_PAD + 6, y: -1e6, w: 1e7, h: 2e7 }
-  const boxOf = (id) => boxes.find((b) => b.stageId === byId.get(id)?.stageId) ?? free
-  const within = (c) => {
-    const b = boxOf(c.from)
-    return b !== free && b === boxOf(c.to) ? b : null
-  }
-  polishLinks({ placed, connections, diamonds, titles: (best.stageTitles ?? []).map(R), boxes, borders: boxes.flatMap(edgesOf), within, boxOf })
-  best.placed = new Map([...placed].map(([id, r]) => [id, R(r)]))
-  best.connections = connections.map(turn)
-  for (const r of best.placed.values()) {
-    best.size.width = Math.max(best.size.width, r.x + r.w + PAD)
-    best.size.height = Math.max(best.size.height, r.y + r.h + PAD)
-  }
-  for (const c of best.connections) {
-    for (const [x, y] of c.points) {
-      best.size.width = Math.max(best.size.width, x + PAD)
-      best.size.height = Math.max(best.size.height, y + PAD)
-    }
-  }
 }

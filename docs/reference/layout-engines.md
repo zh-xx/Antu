@@ -35,14 +35,14 @@ quality, size, and licence; swapping **families** changes how the picture reads.
 
 ## 2. What each Antu kind uses today
 
-Thirteen ways of drawing. **ELK appears in three**; the other ten are Antu’s own geometry.
+Thirteen ways of drawing. **ELK appears in two** (`relationship/graph` and `justification/tree`); the other eleven — including `procedure/flow` — are Antu’s own geometry.
 
 | Type | Kind | Engine / rule | Entry |
 |---|---|---|---|
 | Fact | `timeline` | Custom grid (row = time slot; column = side × party) | `src/renderers/fact/timeline/layout.js`, `grid.js` |
 | Fact | `chronicle` | Custom single-column spine (time · spine · card) | `src/renderers/fact/chronicle/layout.js` |
 | Fact | `scale` | Custom proportional time axis and lanes | `src/renderers/fact/scale/layout.js` |
-| Procedure | `flow` | **ELK layered** per stage column (default); optional **Mainline-first** prototype (`fields.engine = 'mainline'` / About-panel switch, #190) pins a straight spine then hangs branches — no ELK on that path; Stages on folds the spine into columns, Stages off / no stage data → one straight implicit column | `layout.js`, `columns.js`, `mainline.js`, `spine.js`, `elk.js`, `router.js`, `straighten.js`, `polish.js` |
+| Procedure | `flow` | **Mainline-first** (sole engine since #190; no ELK): pins a straight spine on an integer cell lattice, hangs branches beside it, and when Stages is on stacks stage bands along the flow | `layout.js`, `mainline.js`, `stackedStages.js`, `cellGrid.js`, `spine.js`, `router.js`, `straighten.js`, `polish.js` |
 | Procedure | `route` | Custom spine-first (no ELK): main line left → right, branches hang below | `src/renderers/procedure/route/layout.js` |
 | Relationship | `graph` | **ELK layered per camp**; camps side by side; every relation routed by Antu | `src/renderers/relationship/graph/layout.js` |
 | Relationship | `focus` | Custom rings around a centre party; islands below | `src/renderers/relationship/focus/layout.js` |
@@ -80,9 +80,8 @@ There is no separate ELK IDE in this repository. Tuning is options + corpus chec
    all stay synchronous. The path uses elkjs internals, so the package version is pinned
    and tests exercise it on every run.
 2. **Options, not a GUI.** Each call sets `layoutOptions` (layered algorithm, direction,
-   spacing, label room, main-link straightness priority). Flow tries several
-   `nodePlacement` strategies and keeps the one with the least bending (`columns.js` /
-   `layout.js`).
+   spacing, label room, priority). `relationship/graph` and `justification/tree` use ELK
+   per camp / issue group and lay the groups out side by side.
 3. **Corpus as the scoreboard.** Real examples under `examples/` and tests such as
    `test/procedure-layout.test.mjs` pin crossings, overlaps, and main-line geometry.
 4. **Mending after ELK.** Straighten / polish / the orthogonal router fix what global
@@ -108,10 +107,10 @@ hardest). The earlier hand-written layout gave **12 and 38** on contracts 01 and
 | yFiles / commercial orthogonal suites | layered + ortho | not needed | Licence cost |
 | AntV G6 / cytoscape as the paint shell | various plugins | not needed | React Flow is already the shell; layout is separate |
 
-For procedure **flow**, a Mainline-first prototype now lives beside the default
-(`fields.engine = 'mainline'`; see `mainline.js`). Compare with
-`node tools/layout-scan/run.mjs`. It is not the default until measured flip criteria say so.
-Swapping ELK for another **layered** third-party engine remains unlikely to beat it on this corpus.
+Procedure **flow** now uses **Mainline-first** exclusively (`mainline.js`, #190); ELK was
+removed from `procedure/flow` after the 22/22 corpus evaluation. `elkjs` and `elk.js`
+remain in the engine for `relationship/graph` and `justification/tree`. Scan flow metrics
+with `node tools/layout-scan/run.mjs`.
 
 ---
 
@@ -132,12 +131,10 @@ two belong here.
 
 ## 6. Out of scope
 
-- Flipping the flowchart **default** to Mainline-first before corpus gates (#190). The
-  prototype is opt-in (`fields.engine = 'mainline'` / About-panel **ELK / Mainline**); pairing while both exist:
-  **current layout** (ELK + polish) vs **Mainline-first**. `route` already follows spine-first
-  for a different read of the same JSON.
+- Removing `elkjs` from `relationship/graph` or `justification/tree` before those renderers
+  have their own measured replacements.
 - Adding a second third-party layout dependency without a **measured** comparison on the
-  same corpus that justified ELK.
+  same corpus.
 - React Flow features → [`docs/reference/react-flow-features.md`](react-flow-features.md); themes, paper size, or JSON schemas → `spec/`.
 
 Chinese counterpart: [layout-engines.zh-CN.md](layout-engines.zh-CN.md).

@@ -994,113 +994,29 @@ test('routeExhausted survives straighten (stage→global assembly keeps the flag
   assert.equal(out[0].routeExhausted, true, 'straighten must not drop routeExhausted')
 })
 
-test('layout boundary: routeExhausted triggers fallback; measured V/H attachment+clearance', async () => {
+test('layout boundary: L4 renders cleanly under Mainline with zero routeExhausted hints', async () => {
   const { mainlineInkInvalid } = await import('../src/renderers/procedure/flow/layout.js')
   const path = 'preview/synthetic-rejoin/fixtures/L4-enforcement-objection-nested.zh-CN.json'
   const spec = JSON.parse(readFileSync(path, 'utf8'))
   const expectedPairs = (spec.edges || []).map((e) => `${e.from}->${e.to}`).sort()
-  const main = buildProcedureGraph(spec, fields, undefined, 'vertical')
-  assert.equal(
-    mainlineInkInvalid({
-      placed: new Map(main.nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.data.w, h: n.data.h }])),
-      connections: main.connections,
-    }),
-    false,
-  )
-  assert.equal(main.stats.layoutEngine, 'mainline')
-  assert.ok(!main.hints.some((h) => /fell back to current/.test(h)))
-
-  // Env probe stamps routeExhausted on assembled mainline ink, then mainlineInkInvalid
-  // (not a direct branch bypass) selects current-engine fallback. Measure final graph.
-  const { spawnSync } = await import('node:child_process')
-  const probe = spawnSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      `
-      process.env.ANTU_FORCE_MAINLINE_EXHAUSTION = '1'
-      const { readFileSync } = await import('node:fs')
-      const { buildProcedureGraph } = await import('./src/renderers/procedure/flow/layout.js')
-      const { segHitsBox } = await import('./src/renderers/procedure/flow/hangSpineRoute.js')
-      const path = ${JSON.stringify(path)}
-      const spec = JSON.parse(readFileSync(path, 'utf8'))
-      const expectedPairs = (spec.edges || []).map((e) => e.from + '->' + e.to).sort()
-      function foreignHits(g) {
-        const hits = []
-        for (const c of g.connections) {
-          for (let i = 0; i < c.points.length - 1; i++) {
-            for (const n of g.nodes) {
-              if (n.id === c.from || n.id === c.to) continue
-              const box = { x: n.position.x, y: n.position.y, w: n.data.w, h: n.data.h }
-              if (segHitsBox(c.points[i], c.points[i + 1], box)) hits.push(c.id + '@' + n.id)
-            }
-          }
-        }
-        return [...new Set(hits)]
-      }
-      function endpointGaps(g) {
-        const byId = new Map(g.nodes.map((n) => [n.id, n]))
-        const gaps = []
-        const distBox = (n, p) => {
-          const x = n.position.x, y = n.position.y, w = n.data.w, h = n.data.h
-          const dx = p[0] < x ? x - p[0] : p[0] > x + w ? p[0] - (x + w) : 0
-          const dy = p[1] < y ? y - p[1] : p[1] > y + h ? p[1] - (y + h) : 0
-          return Math.hypot(dx, dy)
-        }
-        for (const c of g.connections) {
-          if (!c.points?.length) continue
-          const from = byId.get(c.from), to = byId.get(c.to)
-          if (!from || !to) continue
-          const d0 = distBox(from, c.points[0]), d1 = distBox(to, c.points[c.points.length - 1])
-          if (d0 > 1.5 || d1 > 1.5) gaps.push(c.id + ':' + d0.toFixed(1) + '/' + d1.toFixed(1))
-        }
-        return gaps
-      }
-      const out = {}
-      for (const orient of ['vertical', 'horizontal']) {
-        const g = buildProcedureGraph(spec, { engine: 'mainline', stages: false }, undefined, orient)
-        const pairs = g.connections.map((c) => c.from + '->' + c.to).sort()
-        out[orient] = {
-          layoutEngine: g.stats.layoutEngine,
-          fellBack: g.hints.some((h) => /fell back to current/.test(h)),
-          hint: g.hints.find((h) => /fell back to current/.test(h)) || null,
-          pairsMatch: JSON.stringify(pairs) === JSON.stringify(expectedPairs),
-          missingPairs: expectedPairs.filter((k) => !pairs.includes(k)),
-          extraPairs: pairs.filter((k) => !expectedPairs.includes(k)),
-          hits: foreignHits(g),
-          gaps: endpointGaps(g),
-          routeExhaustedLeft: g.connections.filter((c) => c.routeExhausted).map((c) => c.id),
-        }
-      }
-      process.stdout.write(JSON.stringify(out))
-      `,
-    ],
-    { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' },
-  )
-  assert.equal(probe.status, 0, probe.stderr || probe.stdout)
-  const forced = JSON.parse(probe.stdout)
   for (const orient of ['vertical', 'horizontal']) {
-    const r = forced[orient]
-    assert.equal(r.fellBack, true, `${orient}: hint must surface fallback — not silent success`)
-    assert.notEqual(r.layoutEngine, 'mainline', `${orient}: must not keep stamped-invalid mainline`)
-    assert.equal(r.pairsMatch, true, `${orient}: fallback must keep every edge pair, not merely equal count`)
-    assert.deepEqual(r.missingPairs, [], `${orient}: missing edge pairs`)
-    assert.deepEqual(r.extraPairs, [], `${orient}: unexpected edge pairs`)
-    // Measured post-return geometry (columns/ELK as emitted by buildProcedureGraph). Report
-    // residuals explicitly — do not brand the legacy engine "hardsafe" without numbers.
-    if (r.hits.length || r.gaps.length) {
-      assert.fail(
-        `${orient}: fallback residual (not claimed hardsafe) hits=${JSON.stringify(r.hits)} gaps=${JSON.stringify(r.gaps)}`,
-      )
-    }
-    assert.deepEqual(r.routeExhaustedLeft, [], `${orient}: fallback engine must not carry mainline exhaustion stubs`)
+    const main = buildProcedureGraph(spec, fields, undefined, orient)
+    assert.equal(
+      mainlineInkInvalid({
+        placed: new Map(main.nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y, w: n.data.w, h: n.data.h }])),
+        connections: main.connections,
+      }),
+      false,
+      orient,
+    )
+    assert.equal(main.stats.layoutEngine, 'mainline', orient)
+    assert.ok(!main.hints.some((h) => /exhausted/.test(h)), orient)
+    assert.deepEqual(
+      main.connections.map((c) => `${c.from}->${c.to}`).sort(),
+      expectedPairs,
+      orient,
+    )
   }
-  // Pin expected pairs against the unforced mainline graph too (same spec edge set).
-  assert.deepEqual(
-    main.connections.map((c) => `${c.from}->${c.to}`).sort(),
-    expectedPairs,
-  )
 })
 
 test('mainline: input-order stability — reverse nodes+edges (canonical ids; mainline unchanged)', () => {
