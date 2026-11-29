@@ -79,14 +79,21 @@ const ConnectionLayerNode = memo(function ConnectionLayerNode({ data }) {
               key={k}
               id={`antu-rarrow-${k}`}
               viewBox="0 0 10 10"
-              refX="9"
+              refX="8.5"
               refY="5"
-              markerWidth="7"
-              markerHeight="7"
+              markerWidth="9"
+              markerHeight="9"
               markerUnits="userSpaceOnUse"
               orient="auto"
             >
-              <path d="M 0 1 L 9 5 L 0 9 Z" fill={relationPaint(k, theme).stroke} />
+              <path
+                d="M 1.5 2 L 8.5 5 L 1.5 8"
+                fill="none"
+                stroke={relationPaint(k, theme).stroke}
+                strokeWidth="1.35"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </marker>
           ))}
         </defs>

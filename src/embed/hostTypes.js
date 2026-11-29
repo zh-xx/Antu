@@ -24,7 +24,7 @@
 
 /**
  * The named themes a diagram can be drawn in
- * @typedef {'document' | 'modern' | 'legal' | 'dark'} AntuTheme
+ * @typedef {'document' | 'dark'} AntuTheme
  */
 
 /**

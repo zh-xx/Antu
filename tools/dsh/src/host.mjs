@@ -77,9 +77,9 @@ const KIND_PARAM = {
 
 const THEME_PARAM = {
   type: 'string',
-  enum: ['document', 'modern', 'legal'],
+  enum: ['document'],
   description:
-    'Page look: document (print B&W, default), modern, or legal (navy). Omit to let the reader choose.',
+    'Page look: document (pure-white print editorial, default). Omit to let the reader choose (or follow dark host).',
 }
 
 function textBlocks(text) {

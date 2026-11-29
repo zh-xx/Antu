@@ -174,8 +174,6 @@ export const en = {
   'graphKind.flow': 'Flowchart',
   'header.theme': 'Theme',
   'theme.document': 'Document',
-  'theme.modern': 'Modern',
-  'theme.legal': 'Legal',
   'theme.dark': 'Dark',
   'header.kindOpen': ({ n }) => `All ${n} ways of drawing`,
   'header.kindPrev': 'Previous way of drawing',

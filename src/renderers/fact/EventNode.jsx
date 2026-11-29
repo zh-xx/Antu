@@ -80,9 +80,19 @@ const EventNode = memo(function EventNode({ data }) {
         }
       }}
     >
-      {/* Card content follows the switches. Title and time cannot be switched off:
-          without a title you cannot tell what happened, without time there is no anchor on
-          the axis. The title clamps to the lines the card actually reserves, no more, no earlier. */}
+      {/* Editorial card order: tabular time eyebrow (+ quiet source dot) at top, then title, summary, actors. */}
+      <div className="antu-card-foot">
+        <span className={`antu-card-time${event.date ? '' : ' is-unknown'}`} title={event.dateNote || ''}>
+          {formatTimeText(event, lang)}
+        </span>
+        {fields.sources && (
+          <span className={`antu-card-src${sources.length ? '' : ' is-none'}`}>
+            <i className="antu-src-dot" />
+            {sources.length ? t('card.sources', { n: sources.length }) : t('card.sourcesUnlisted')}
+          </span>
+        )}
+      </div>
+
       <div
         className="antu-card-label"
         style={{ WebkitLineClamp: labelLines, lineClamp: labelLines }}
@@ -103,18 +113,6 @@ const EventNode = memo(function EventNode({ data }) {
           ))}
         </div>
       )}
-
-      <div className="antu-card-foot">
-        <span className={`antu-card-time${event.date ? '' : ' is-unknown'}`} title={event.dateNote || ''}>
-          {formatTimeText(event, lang)}
-        </span>
-        {fields.sources && (
-          <span className={`antu-card-src${sources.length ? '' : ' is-none'}`}>
-            <i className="antu-src-dot" />
-            {sources.length ? t('card.sources', { n: sources.length }) : t('card.sourcesUnlisted')}
-          </span>
-        )}
-      </div>
 
       {open && (
         <EventPreview

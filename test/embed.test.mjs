@@ -82,9 +82,9 @@ test('the stylesheet in a shadow root: :root becomes :host, the host rules come 
 test('a mounted diagram keeps its preferences to itself unless the host says otherwise', () => {
   const a = embeddedEnv()
   const b = embeddedEnv()
-  a.prefs.write({ theme: 'legal' })
+  a.prefs.write({ theme: 'dark' })
   a.lang.write('zh')
-  assert.deepEqual(a.prefs.read(), { theme: 'legal', lang: 'zh' })
+  assert.deepEqual(a.prefs.read(), { theme: 'dark', lang: 'zh' })
   assert.deepEqual(b.prefs.read(), {}, 'two diagrams on a page do not share')
   assert.equal(a.lang.read(), 'zh')
   assert.equal(embeddedEnv({ prefs: 'local' }).prefs, localPrefs)
@@ -183,9 +183,9 @@ test('@zh-xx/antu/validate guide: the mechanism notes as data, same text as the 
 
 test('@zh-xx/antu/html: the page render writes, refused where render refuses', () => {
   const spec = json('examples/procedure/02-purchase-contract.zh-CN.json')
-  const html = renderHtml(spec, { kind: 'route', theme: 'legal' })
+  const html = renderHtml(spec, { kind: 'route', theme: 'dark' })
   assert.match(html, /^<!DOCTYPE html>/)
-  assert.ok(html.includes('"defaultKind":"route"') && html.includes('"theme":"legal"'), 'the kind it opens in and the fixed theme')
+  assert.ok(html.includes('"defaultKind":"route"') && html.includes('"theme":"dark"'), 'the kind it opens in and the fixed theme')
   assert.ok(html.includes(JSON.stringify(spec.title)))
   assert.throws(() => renderHtml({ type: 'procedure' }), (e) => Array.isArray(e.errors) && e.errors.length > 0)
   assert.throws(() => renderHtml(spec, { kind: 'timeline' }), /not a kind of procedure/)

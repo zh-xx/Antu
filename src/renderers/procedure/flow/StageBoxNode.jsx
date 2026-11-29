@@ -60,14 +60,14 @@ const StageBoxNode = memo(function StageBoxNode({ data }) {
                 y={b.y + 0.5}
                 width={Math.max(0, b.w - 1)}
                 height={Math.max(0, b.h - 1)}
-                rx={4}
+                rx={theme.radius.group}
                 fill={p.bandFill}
                 stroke={isLit ? p.stroke : 'none'}
-                strokeWidth={isLit ? 1.5 : 0}
+                strokeWidth={isLit ? 1.1 : 0}
               />
               {isHorizontal ? (
                 <>
-                  <line x1={b.x + 0.5} y1={b.y} x2={b.x + 0.5} y2={b.y + b.h} stroke={p.divider} strokeWidth={1} />
+                  <line x1={b.x + 0.5} y1={b.y} x2={b.x + 0.5} y2={b.y + b.h} stroke={p.divider} strokeWidth={0.75} />
                   {isLast && (
                     <line
                       x1={b.x + b.w - 0.5}
@@ -75,13 +75,13 @@ const StageBoxNode = memo(function StageBoxNode({ data }) {
                       x2={b.x + b.w - 0.5}
                       y2={b.y + b.h}
                       stroke={p.divider}
-                      strokeWidth={1}
+                      strokeWidth={0.75}
                     />
                   )}
                 </>
               ) : (
                 <>
-                  <line x1={b.x} y1={b.y + 0.5} x2={b.x + b.w} y2={b.y + 0.5} stroke={p.divider} strokeWidth={1} />
+                  <line x1={b.x} y1={b.y + 0.5} x2={b.x + b.w} y2={b.y + 0.5} stroke={p.divider} strokeWidth={0.75} />
                   {isLast && (
                     <line
                       x1={b.x}
@@ -89,7 +89,7 @@ const StageBoxNode = memo(function StageBoxNode({ data }) {
                       x2={b.x + b.w}
                       y2={b.y + b.h - 0.5}
                       stroke={p.divider}
-                      strokeWidth={1}
+                      strokeWidth={0.75}
                     />
                   )}
                 </>
@@ -108,12 +108,11 @@ const StageBoxNode = memo(function StageBoxNode({ data }) {
             className="antu-pstage-name"
             title={b.label}
             style={{
-              left: isHorizontal ? b.x + 1 : b.x,
-              top: isHorizontal ? b.y : b.y + 1,
-              maxWidth: Math.max(0, b.w - 12),
-              background: p.bookmarkBg ?? p.fill,
-              color: p.bookmarkFg ?? p.title,
-              clipPath: 'polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%)',
+              left: isHorizontal ? b.x + 8 : b.x + 8,
+              top: isHorizontal ? b.y + 6 : b.y + 6,
+              maxWidth: Math.max(0, b.w - 18),
+              borderLeftColor: p.bookmarkBg ?? p.title,
+              color: p.title,
             }}
           >
             <span className="antu-pstage-num">{num}</span>

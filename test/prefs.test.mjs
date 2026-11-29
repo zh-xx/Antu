@@ -131,7 +131,7 @@ test('clearSpecPrefs: removes the key from every map with one write, and leaves 
   const key = specKeyOf(fact('A', 'one'))
   const other = 'other#key'
   const store = spyStore({
-    theme: 'legal',
+    theme: 'dark',
     lang: 'zh',
     kinds: { [key]: 'chronicle', [other]: 'timeline' },
     orientations: { [key]: 'vertical', [other]: 'horizontal' },
@@ -156,7 +156,7 @@ test('clearSpecPrefs: removes the key from every map with one write, and leaves 
   clearSpecPrefs(store, key)
   assert.equal(store.writes.length, 1, 'one write for the whole clear')
   const saved = store.held()
-  assert.equal(saved.theme, 'legal')
+  assert.equal(saved.theme, 'dark')
   assert.equal(saved.lang, 'zh')
   // The chosen kind stays: restoring is about this picture's settings, not about which picture you are on
   assert.deepEqual(saved.kinds, { [key]: 'chronicle', [other]: 'timeline' })

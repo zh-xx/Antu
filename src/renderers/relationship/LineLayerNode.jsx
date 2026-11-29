@@ -81,8 +81,8 @@ const LineLayerNode = memo(function LineLayerNode({ data }) {
       <svg width={width} height={height} className="antu-ln-svg" aria-hidden="true">
         <defs>
           {kinds.map((k) => (
-            <marker key={k} id={`antu-ln-arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
-              <path d="M 0 1 L 9 5 L 0 9 Z" fill={k === 'ink' ? theme.color.ink2 : relationPaint(k, theme).stroke} />
+            <marker key={k} id={`antu-ln-arrow-${k}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+              <path d="M 1.5 2 L 8.5 5 L 1.5 8" fill="none" stroke={k === 'ink' ? theme.color.ink2 : relationPaint(k, theme).stroke} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
             </marker>
           ))}
         </defs>

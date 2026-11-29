@@ -14,7 +14,7 @@ export type AntuSpec = {
 /**
  * The named themes a diagram can be drawn in
  */
-export type AntuTheme = "document" | "modern" | "legal" | "dark";
+export type AntuTheme = "document" | "dark";
 /**
  * The languages the page's own words are written in
  */

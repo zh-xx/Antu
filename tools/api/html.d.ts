@@ -6,10 +6,10 @@
  * `kind`: the kind the page opens in (the reader can still switch); `theme`: the page is fixed to it.
  * Throws when the spec is not valid (the problems are in `error.errors`), or `kind` or `theme` is not one.
  * @param {unknown} spec
- * @param {{ kind?: string, theme?: 'document'|'modern'|'legal'|'dark' }} [options]
+ * @param {{ kind?: string, theme?: 'document'|'dark' }} [options]
  * @returns {string} the HTML of the page
  */
 export function renderHtml(spec: unknown, options?: {
     kind?: string;
-    theme?: "document" | "modern" | "legal" | "dark";
+    theme?: "document" | "dark";
 }): string;

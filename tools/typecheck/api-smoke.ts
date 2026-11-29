@@ -4,10 +4,10 @@ import type { AntuHandle, MountOptions } from '@zh-xx/antu/embed'
 import type { ValidateResult } from '@zh-xx/antu/validate'
 
 const okMount: MountOptions = {
-  theme: 'modern',
+  theme: 'dark',
   lang: 'zh',
   ui: { header: false },
-  initial: { theme: 'legal', shell: { dockFolded: true } },
+  initial: { theme: 'document', shell: { dockFolded: true } },
 }
 void okMount
 
@@ -22,7 +22,7 @@ const badTheme: MountOptions = { theme: 'neon' }
 // @ts-expect-error lang must be zh | en
 const badLang: MountOptions = { lang: 'fr' }
 // @ts-expect-error unknown mount option
-const badKey: MountOptions = { them: 'modern' }
+const badKey: MountOptions = { them: 'dark' }
 // @ts-expect-error persist name must be a known AntuPersistName
 const badPersist: MountOptions = { persist: ['nope'] }
 

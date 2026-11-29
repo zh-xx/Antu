@@ -124,7 +124,7 @@ to identify a node when an id is available.
 | --- | --- | --- |
 | `kind` | the type's first | the kind it opens in, until the reader picks another. A name that is not a kind of the spec's type makes `mount` throw, naming the field, as `renderHtml` and `setKind` refuse it |
 | `kinds` | all of the type's | the kinds the reader may pick from; one fixes the kind. A name in it that is not a kind of the type, or a `kind` not in it, makes `mount` throw. (After `update` to a spec of another type, a `kind` and `kinds` that are not its own are let go, and it opens in its first kind) |
-| `theme` | `document` | the theme it opens in: `document`, `modern`, `legal`, `dark` (`spec/theme.md`). The reader can still switch, unless the label card is left out |
+| `theme` | `document` | the theme it opens in: `document`, `dark` (`spec/theme.md`). The reader can still switch, unless the label card is left out |
 | `themeTokens` | none | host colour / font overlays on the named theme (issue #293): `{ accent?, canvas?, chromeBg?, text?, textMuted?, line?, chromeBorder?, font?, fontHead? }`. Colours are CSS colour strings; `font` / `fontHead` are font-family lists. Applied after the named theme’s variables. Ignored while the active theme is `document` (black-and-white filing). Unknown keys and invalid values are skipped; a `canvas` that fails contrast against ink (or host `text`) and the theme’s sides is dropped; `text` / `textMuted` that fail against the effective canvas are dropped. `chromeBorder` is applied as `1px solid <colour>`. CLI / MCP / agents do not take this |
 | `lang` | the browser's | `zh` or `en`: the language of the page's own words. The case is never translated |
 | `ui` | all `true` | `{ header, capsule, minimap, zoom, panOnScroll, panOnDrag }`: pieces of the page's chrome to leave out (the label card at the top left, the control capsule at the bottom, the minimap, the zoom buttons). `panOnScroll: false` stops the wheel from panning the diagram so a host page (a chat card) can still scroll; `panOnDrag: false` stops press-and-drag from panning; pinch-zoom stays on. For a chat card, prefer spreading [`cardUi`](#card-ui) |
@@ -141,7 +141,7 @@ to identify a node when an id is available.
 
 ```ts
 interface AntuViewState {
-  theme?: 'document' | 'modern' | 'legal' | 'dark'
+  theme?: 'document' | 'dark'
   lang?: 'zh' | 'en'
   shell?: { headerFolded?: boolean; dockFolded?: boolean }
   view?: {

@@ -7,7 +7,7 @@
 // ============================================================
 
 /** The page looks a diagram can mount with (same ids as `theme` in the tools; `dark` is the host's own mode). */
-export const THEMES = ['document', 'modern', 'legal', 'dark']
+export const THEMES = ['document', 'dark']
 
 /** Parse tool-call argsRaw JSON; null when truncated or invalid */
 export function parseArgsRaw(argsRaw) {

@@ -58,7 +58,12 @@ export function themeVars(theme) {
     '--antu-accent': c.side1,
     '--antu-axis': c.axis,
     '--antu-bg': c.bg,
+    '--antu-surface': c.surface,
+    '--antu-card-border': c.cardBorder,
     '--antu-label-bg': c.labelBg,
+    '--antu-rim': c.rim,
+    '--antu-node-shadow': c.nodeShadow,
+    '--antu-svg-shadow': c.svgShadow,
     '--antu-bad': theme.flow.outcome.negative.stroke,
     '--antu-shadow-rgb': theme.shadowRgb,
     '--antu-chrome-radius': `${theme.chrome.radius}px`,
@@ -81,10 +86,13 @@ export function themeVars(theme) {
  * dark diagram would sit in a pale frame.
  */
 export function shellVars(theme) {
-  if (theme.scheme !== 'dark') return {}
   const rest = themeVars(theme)
-  const keep = ['--antu-text', '--antu-text-2', '--antu-text-3', '--antu-text-4', '--antu-canvas', '--antu-line', '--antu-line-soft', '--antu-chip', '--antu-axis', '--antu-bg', '--antu-shadow-rgb', '--antu-chrome-bg', '--antu-chrome-bg-pop', '--antu-chrome-border', '--antu-chrome-shadow', '--antu-chrome-blur']
-  return { colorScheme: 'dark', ...Object.fromEntries(keep.map((k) => [k, rest[k]])) }
+  const chromeKeys = ['--antu-chrome-radius', '--antu-capsule-radius', '--antu-chip-radius', '--antu-chrome-bg', '--antu-chrome-bg-pop', '--antu-chrome-border', '--antu-chrome-shadow', '--antu-chrome-blur', '--antu-shadow-rgb']
+  if (theme.scheme !== 'dark') {
+    return Object.fromEntries(chromeKeys.map((k) => [k, rest[k]]))
+  }
+  const darkKeys = ['--antu-text', '--antu-text-2', '--antu-text-3', '--antu-text-4', '--antu-canvas', '--antu-line', '--antu-line-soft', '--antu-chip', '--antu-axis', '--antu-bg', ...chromeKeys]
+  return { colorScheme: 'dark', ...Object.fromEntries(darkKeys.map((k) => [k, rest[k]])) }
 }
 
 /**
