@@ -1449,3 +1449,34 @@ test('issue #190: off-spine 4-way fan-out & bus-merge aligns siblings on one row
   })
   assert.ok(Math.max(...sibYs) - Math.min(...sibYs) <= 2, `off-spine fan-out siblings should align on one row: ${sibYs}`)
 })
+
+test('issue #190: disconnected notes and right-side hangs leave zero phantom empty lattice columns', () => {
+  const spec = {
+    type: 'procedure',
+    specVersion: 1,
+    title: '无幽灵空列校验',
+    domain: 'litigation',
+    stages: [{ id: 'st-1', label: '审理' }],
+    nodes: [
+      { id: 'n-1', kind: 'start', label: '原告起诉', stageId: 'st-1' },
+      { id: 'n-2', kind: 'step', label: '立案受理', stageId: 'st-1' },
+      { id: 'n-3', kind: 'note', label: '程序说明一', detail: '说明一', stageId: 'st-1' },
+      { id: 'n-4', kind: 'note', label: '程序说明二', detail: '说明二', stageId: 'st-1' },
+      { id: 'n-5', kind: 'end', label: '审理终结', stageId: 'st-1', outcome: 'positive' },
+    ],
+    edges: [
+      { from: 'n-1', to: 'n-2', main: true },
+      { from: 'n-2', to: 'n-5', main: true },
+    ],
+  }
+  const g = buildProcedureGraph(spec, fields, undefined, 'vertical')
+  assert.equal(g.cellGrid?.cols, 3, `expected 3 compact columns (spine + 2 notes), got cols=${g.cellGrid?.cols}`)
+  const cxs = [...new Set(g.nodes.map((n) => Math.round(n.position.x + n.data.w / 2)))].sort((a, b) => a - b)
+  assert.equal(cxs.length, 3, 'all 3 columns must be occupied')
+  for (let i = 1; i < cxs.length; i += 1) {
+    assert.ok(
+      Math.abs(cxs[i] - cxs[i - 1] - g.cellGrid.cellCross) <= 4,
+      `adjacent occupied columns should be 1 cellCross apart, got ${cxs[i] - cxs[i - 1]} vs ${g.cellGrid.cellCross}`,
+    )
+  }
+})

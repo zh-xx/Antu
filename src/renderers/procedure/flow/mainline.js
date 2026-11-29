@@ -308,6 +308,7 @@ export function* layoutMainlineGen({ nodes, groups, stages, labelBox, vertical, 
     separateSpineAxes(placed, axes, connections, cellCross)
     pushBranchesOffSpine(placed, axes.flat(), connections, cellCross)
   }
+  compactEmptyLatticeColumns(placed, connections, cellCross)
   // straighten/polish prefer diamond-point routes; same-row forks stay side-horizontal.
   restoreSameRowLinks(placed, connections, diamonds)
   // Final: linked boxes share centres; every port on a face centre (after polish skew).
@@ -317,10 +318,10 @@ export function* layoutMainlineGen({ nodes, groups, stages, labelBox, vertical, 
   // straighten/polish above can reintroduce edge crossings that per-stage repair already
   // cleared (L4 horizontal n-7→n-8 vs settlement). Crossing repair must run on the combined
   // frame before labels lock geometry.
-  repairEdgeCrossings(placed, connections, diamonds, allSpine)
+  repairEdgeCrossings(placed, connections, diamonds, allSpine, { skipLengthShorten: connections.length > 30 })
   restoreSameRowLinks(placed, connections, diamonds)
   restoreInputMainStraight(placed, connections, allSpine)
-  repairEdgeCrossings(placed, connections, diamonds, allSpine)
+  repairEdgeCrossings(placed, connections, diamonds, allSpine, { skipLengthShorten: connections.length > 30 })
   restoreInputMainStraight(placed, connections, allSpine)
   // Iterate S2 → corridor-separate → cross-repair until port/rail/cross settle (stages-on).
   settleGeometryPasses(placed, connections, diamonds, allSpine, pills, vertical)
@@ -1512,12 +1513,12 @@ function layoutStageMainline({
     const reroute = routeCentered(a, b, diamonds.has(c.from), placed, c.from, c.to, spineIdSet, others)
     if (reroute && reroute.length >= 2 && pathClear(reroute, placed, c.from, c.to)) c.points = reroute
   }
-  repairEdgeCrossings(placed, connections, diamonds, spineIdSet)
+  repairEdgeCrossings(placed, connections, diamonds, spineIdSet, { skipLengthShorten: connections.length > 30 })
   restoreSameRowLinks(placed, connections, diamonds)
   restoreInputMainStraight(placed, connections, spineIdSet)
   // Crossing repair must be last geometry pass: restoreSameRowLinks can still rewrite ink
   // (even crossing-aware) and must not leave a higher-cross state than repair achieved.
-  repairEdgeCrossings(placed, connections, diamonds, spineIdSet)
+  repairEdgeCrossings(placed, connections, diamonds, spineIdSet, { skipLengthShorten: connections.length > 30 })
   restoreInputMainStraight(placed, connections, spineIdSet)
   // Iterate S2 → corridor-separate → cross-repair until port/rail/cross settle.
   const pills = new Set(
@@ -1643,7 +1644,11 @@ function separateSpineAxes(placed, spineAxes, connections = [], cellW = 0) {
       const r = placed.get(id)
       if (r) prevRight = Math.max(prevRight, r.x + r.w)
     }
-    const minCx = prevRight + COLUMN_GAP + LANE_GAP + cur.half
+    const minGap =
+      cellW > 0
+        ? Math.min(LANE_GAP, Math.max(COLUMN_GAP, cellW - prev.half - cur.half))
+        : COLUMN_GAP + LANE_GAP
+    const minCx = prevRight + minGap + cur.half
     let dx = minCx - cur.cx
     if (dx <= 0.5) continue
     if (cellW > 0) dx = Math.ceil(dx / cellW) * cellW
@@ -1742,6 +1747,61 @@ function pinSpineAxis(placed, spineIds, connections = []) {
       if (last > 0 && Math.abs(pts[last - 1][0] - (pts[last][0] - db)) < 0.5) pts[last - 1][0] += db
     }
     c.points = pts
+  }
+}
+
+/**
+ * Collapse completely empty intermediate lattice columns (e.g. a phantom 364px gap between
+ * spine and right-side hangs in #15, or between spine and disconnected note components).
+ * Only shifts nodes when every node sits cleanly on the uniform `cellW` column lattice.
+ * @param {Map<string, { x: number, y: number, w: number, h: number }>} placed
+ * @param {object[]} connections
+ * @param {number} cellW
+ */
+function compactEmptyLatticeColumns(placed, connections, cellW) {
+  if (!(cellW > 0) || placed.size < 2) return
+  const entries = [...placed.entries()].map(([id, r]) => ({ id, r, cx: r.x + r.w / 2 }))
+  const ref = Math.min(...entries.map((e) => e.cx))
+  /** @type {Map<string, number>} */
+  const colOf = new Map()
+  for (const e of entries) {
+    const k = Math.round((e.cx - ref) / cellW)
+    if (Math.abs(e.cx - (ref + k * cellW)) > 4) return
+    colOf.set(e.id, k)
+  }
+  const usedCols = [...new Set(colOf.values())].sort((a, b) => a - b)
+  if (usedCols.length < 2) return
+  const maxCol = usedCols[usedCols.length - 1]
+  if (maxCol - usedCols[0] + 1 === usedCols.length) return
+  /** @type {Map<number, number>} old col -> compact col */
+  const compactMap = new Map(usedCols.map((oldC, i) => [oldC, usedCols[0] + i]))
+  /** @type {Map<string, number>} id -> dx */
+  const shiftOf = new Map()
+  for (const e of entries) {
+    const oldC = /** @type {number} */ (colOf.get(e.id))
+    const newC = /** @type {number} */ (compactMap.get(oldC))
+    const dx = (newC - oldC) * cellW
+    shiftOf.set(e.id, dx)
+    if (dx !== 0) placed.set(e.id, { ...e.r, x: e.r.x + dx })
+  }
+  for (const c of connections) {
+    const da = shiftOf.get(c.from) ?? 0
+    const db = shiftOf.get(c.to) ?? 0
+    if (da === 0 && db === 0) continue
+    const pts = (c.points ?? []).map(([x, y]) => [x, y])
+    if (pts.length < 2) continue
+    if (da === db) {
+      c.points = pts.map(([x, y]) => [x + da, y])
+      if (c.labelAt) c.labelAt = { ...c.labelAt, x: c.labelAt.x + da }
+    } else {
+      pts[0][0] += da
+      if (pts.length > 2 && Math.abs(pts[1][0] - (pts[0][0] - da)) < 0.5) pts[1][0] += da
+      const last = pts.length - 1
+      pts[last][0] += db
+      if (last > 1 && Math.abs(pts[last - 1][0] - (pts[last][0] - db)) < 0.5) pts[last - 1][0] += db
+      c.points = pts
+      c.labelAt = null
+    }
   }
 }
 
@@ -3793,14 +3853,24 @@ function crossingRepairAlts(c, placed, diamonds, spineIds, others) {
  * oscillation where each single pass undoes another constraint.
  */
 function settleGeometryPasses(placed, connections, diamonds, spineIds, pills = new Set(), vertical = true) {
-  for (let i = 0; i < 3; i += 1) {
+  const sigOf = () =>
+    connections.map((c) => (c.points ?? []).map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(';')).join('|')
+  const maxIter = connections.length > 35 ? 2 : 3
+  for (let i = 0; i < maxIter; i += 1) {
+    const beforeSig = sigOf()
     resolveSharedDiamondLeaves(placed, connections, diamonds, spineIds)
     resolveSharedDiamondEnters(placed, connections, diamonds, spineIds)
     resolveSharedRectLeaves(placed, connections, diamonds, spineIds)
     spreadRectPorts(placed, connections, diamonds)
     separateAmbiguousCorridors(placed, connections, diamonds, spineIds)
     repairRimFalseConnections(placed, connections, diamonds, spineIds)
-    repairEdgeCrossings(placed, connections, diamonds, spineIds)
+    repairEdgeCrossings(placed, connections, diamonds, spineIds, {
+      skipLengthShorten: connections.length > 30 && i < maxIter - 1,
+    })
+    if (sigOf() === beforeSig) {
+      if (i < maxIter - 1) repairEdgeCrossings(placed, connections, diamonds, spineIds)
+      break
+    }
   }
   snapDiamondEndpoints(placed, connections, diamonds)
   // Stage packing / pin / prefer-centered can shift rect boxes without rewriting main
@@ -4342,7 +4412,7 @@ function separateShortUnrelatedReadability(placed, connections, diamonds, spineI
  * pathClear and strictly fewer crossings. Never drops edges; never accepts a box-hitting alt.
  * A second phase ignores one crossing partner at a time so mutual blockers can unlock.
  */
-function repairEdgeCrossings(placed, connections, diamonds, spineIds) {
+function repairEdgeCrossings(placed, connections, diamonds, spineIds, { skipLengthShorten = false } = {}) {
   const leaveKey = (pts) => `${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`
   const wouldShareLeave = (c, pts) => {
     if (!diamonds.has(c.from) || !pts?.length) return false
@@ -4510,12 +4580,17 @@ function repairEdgeCrossings(placed, connections, diamonds, spineIds) {
   }
   // Length shorten at equal crossings: firstClearPath / hangOnRight-first can lock a long
   // wrap when a shorter outer-face U also clears (L4 n-15→n-13). Never raise crossings.
-  for (let pass = 0; pass < 4; pass += 1) {
+  if (skipLengthShorten) return
+  const shortenPasses = connections.length > 35 ? 1 : 4
+  for (let pass = 0; pass < shortenPasses; pass += 1) {
     let changed = false
     for (const c of connections) {
       if (c.kind === 'main' || !c.points?.length) continue
       const others = connections.filter((o) => o !== c).map((o) => o.points)
       const before = pathCrossCount(c.points, others)
+      // A straight 0-bend 0-crossing route (or ≤1 bend on large >30-edge graphs) is already minimal.
+      if (before === 0 && (pathBendCount(c.points) === 0 || (connections.length > 30 && pathBendCount(c.points) <= 1)))
+        continue
       if (applyBest(c, others, before, { allowLengthImprove: true })) changed = true
     }
     if (!changed) break

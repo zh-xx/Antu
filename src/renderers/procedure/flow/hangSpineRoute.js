@@ -279,9 +279,12 @@ export function outerCorridor(a, b, hangOnRight, depth = 0, railY = undefined) {
  * @returns {number[][] | null}
  */
 export function clearOuterCorridor(a, b, hangOnRight, placed, fromId, toId, maxDepth = 16, others = null) {
+  const large = Boolean(placed && placed.size > 25)
+  const depthCap = large ? Math.min(maxDepth, 10) : maxDepth
+  const railK = large ? 4 : 10
   const bcy = b.y + b.h / 2
   const rails = [bcy]
-  for (let k = 1; k <= 10; k += 1) {
+  for (let k = 1; k <= railK; k += 1) {
     const gap = 20 + k * 16
     rails.push(Math.min(a.y, b.y) - gap, Math.max(a.y + a.h, b.y + b.h) + gap)
   }
@@ -289,7 +292,7 @@ export function clearOuterCorridor(a, b, hangOnRight, placed, fromId, toId, maxD
   let best = null
   let bestCross = Infinity
   for (const railY of rails) {
-    for (let d = 0; d <= maxDepth; d += 1) {
+    for (let d = 0; d <= depthCap; d += 1) {
       const pts = outerCorridor(a, b, hangOnRight, d * 16, railY)
       if (!pathClear(pts, placed, fromId, toId)) continue
       if (!others) return pts
@@ -318,12 +321,15 @@ export function clearOuterCorridor(a, b, hangOnRight, placed, fromId, toId, maxD
  * @returns {number[][] | null}
  */
 export function diamondOuterSide(a, b, hangOnRight, placed = null, fromId = null, toId = null, maxDepth = 12, others = null) {
+  const large = Boolean(placed && placed.size > 25)
+  const depthCap = large ? Math.min(maxDepth, 8) : maxDepth
+  const railK = large ? 4 : 8
   const acy = a.y + a.h / 2
   const bcy = b.y + b.h / 2
   const leaveX = hangOnRight ? a.x + a.w : a.x
   const spineFace = hangOnRight ? b.x + b.w : b.x
   const rails = [bcy]
-  for (let k = 1; k <= 8; k += 1) {
+  for (let k = 1; k <= railK; k += 1) {
     const gap = 20 + k * 16
     rails.push(Math.min(a.y, b.y) - gap, Math.max(a.y + a.h, b.y + b.h) + gap)
   }
@@ -342,7 +348,7 @@ export function diamondOuterSide(a, b, hangOnRight, placed = null, fromId = null
       }
     }
   }
-  for (let d = 0; d <= maxDepth; d += 1) {
+  for (let d = 0; d <= depthCap; d += 1) {
     outerXs.push(hangOnRight ? leaveX + OUTER_GAP + d * 16 : leaveX - OUTER_GAP - d * 16)
   }
   const uniq = [...new Set(outerXs.map((x) => Math.round(x * 1000) / 1000))]
@@ -634,20 +640,37 @@ export function orthoSegsCross(a, b) {
   )
 }
 
-function segsOf(pts) {
-  return pts.slice(1).map((q, i) => [pts[i], q])
-}
-
-/** How many proper orthogonal crossings `pts` has against other polylines. */
+/** How many proper orthogonal crossings `pts` has against other polylines (zero-allocation hot path). */
 export function pathCrossCount(pts, others = []) {
-  if (!pts?.length || !others?.length) return 0
-  const mine = segsOf(pts)
+  if (!pts || pts.length < 2 || !others?.length) return 0
   let n = 0
-  for (const o of others) {
-    if (!o?.length) continue
-    for (const s of mine) {
-      for (const t of segsOf(o)) {
-        if (orthoSegsCross(s, t)) n += 1
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const p = pts[i]
+    const q = pts[i + 1]
+    const av = Math.abs(p[0] - q[0]) < 0.5
+    const aMinX = p[0] < q[0] ? p[0] : q[0]
+    const aMaxX = p[0] > q[0] ? p[0] : q[0]
+    const aMinY = p[1] < q[1] ? p[1] : q[1]
+    const aMaxY = p[1] > q[1] ? p[1] : q[1]
+    for (let k = 0; k < others.length; k += 1) {
+      const o = others[k]
+      if (!o || o.length < 2) continue
+      for (let j = 0; j < o.length - 1; j += 1) {
+        const r = o[j]
+        const s = o[j + 1]
+        const bv = Math.abs(r[0] - s[0]) < 0.5
+        if (av === bv) continue
+        if (av) {
+          const x = p[0]
+          const hMin = r[0] < s[0] ? r[0] : s[0]
+          const hMax = r[0] > s[0] ? r[0] : s[0]
+          if (x > hMin + 0.5 && x < hMax - 0.5 && r[1] > aMinY + 0.5 && r[1] < aMaxY - 0.5) n += 1
+        } else {
+          const x = r[0]
+          const vMin = r[1] < s[1] ? r[1] : s[1]
+          const vMax = r[1] > s[1] ? r[1] : s[1]
+          if (x > aMinX + 0.5 && x < aMaxX - 0.5 && p[1] > vMin + 0.5 && p[1] < vMax - 0.5) n += 1
+        }
       }
     }
   }
@@ -875,9 +898,10 @@ export function clearWrapAround(a, b, hangOnRight, placed, fromId, toId, maxDept
   let bestTotalOverlap = Infinity
   const preferBottom = (a.y + a.h / 2 + b.y + b.h / 2) / 2 > (minY + maxY) / 2
   const sides = preferBottom ? [false, true] : [true, false]
+  const depthCap = placed.size > 25 ? Math.min(maxDepth, 8) : maxDepth
   for (const sideFirst of [true, false]) {
     for (const preferAbove of sides) {
-      for (let d = 0; d <= maxDepth; d += 1) {
+      for (let d = 0; d <= depthCap; d += 1) {
         // Keep wrap rails well clear of the placed bbox so downward/upward leaves of
         // neighbouring hangs are not pinned against the wrap (L4 horizontal n-7→n-8).
         const gap = 48 + d * 20
