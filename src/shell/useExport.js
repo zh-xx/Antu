@@ -18,7 +18,7 @@ import { useLang } from './LangContext.jsx'
 export function useExport(title) {
   const { t } = useLang()
   const canvasRef = useRef(
-    /** @type {{ exportPng: (opts?: { title?: string }) => Promise<void> } | null} */ (null),
+    /** @type {{ exportPng: (opts?: { title?: string }) => Promise<void>, focusNode?: (id: string) => void, fitView?: () => void } | null} */ (null),
   )
   const exportingRef = useRef(false)
   const [exporting, setExporting] = useState(false)

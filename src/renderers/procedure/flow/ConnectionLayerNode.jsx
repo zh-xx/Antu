@@ -64,17 +64,20 @@ export function labelChunks(text) {
  *   showConditions: boolean,
  *   highlightMain: boolean,
  *   curved: boolean,
+ *   tracedEdges?: Set<string> | null,
  * }} ConnectionLayerNodeData
  * @type {(props: { id?: string, data: ConnectionLayerNodeData }) => import('react').ReactNode}
  */
 const ConnectionLayerNode = memo(function ConnectionLayerNode({ data }) {
   const { theme } = useTheme()
-  const { connections, width, height, showConditions, highlightMain, curved } = data
+  const { connections, width, height, showConditions, highlightMain, curved, tracedEdges = null } = data
+  const isDark = theme.scheme === 'dark'
+  const tracing = tracedEdges instanceof Set
   // Straight or curved: the same route either way (layout.js computes both paths), so switching
   // moves no node and no label
 
   return (
-    <div className={`antu-plinks${highlightMain ? ' is-main-hl' : ''}`}>
+    <div className={`antu-plinks${highlightMain ? ' is-main-hl' : ''}${tracing ? ' is-tracing' : ''}`}>
       <svg className="antu-plinks-svg" width={width} height={height} aria-hidden="true">
         <defs>
           {KINDS.map((k) => (
@@ -104,17 +107,31 @@ const ConnectionLayerNode = memo(function ConnectionLayerNode({ data }) {
         {connections.map((c) => {
           // Paint as attributes, so the exported image carries it (see palette.js)
           const p = linkPaint(c.kind, highlightMain, theme)
+          const onPath = !tracing || tracedEdges.has(c.id)
+          const d = curved ? c.dCurve : c.d
           return (
-            <path
-              key={c.id}
-              className={`antu-plink k-${c.kind}`}
-              d={curved ? c.dCurve : c.d}
-              fill="none"
-              stroke={p.stroke}
-              strokeWidth={p.width}
-              strokeDasharray={p.dash}
-              markerEnd={`url(#antu-arrow-${c.kind})`}
-            />
+            <g key={c.id} className={`antu-plink-g${onPath && tracing ? ' is-traced' : ''}`} opacity={onPath ? 1 : 0.16}>
+              <path
+                className={`antu-plink k-${c.kind}`}
+                d={d}
+                fill="none"
+                stroke={onPath && tracing && isDark ? theme.color.side1 : p.stroke}
+                strokeWidth={onPath && tracing ? p.width + 0.35 : p.width}
+                strokeDasharray={p.dash}
+                markerEnd={`url(#antu-arrow-${c.kind})`}
+              />
+              {onPath && tracing && isDark && (
+                <path
+                  className="antu-plink-flow"
+                  d={d}
+                  fill="none"
+                  stroke={theme.color.ink}
+                  strokeWidth={Math.max(1.2, p.width)}
+                  strokeDasharray="4 12"
+                  strokeLinecap="round"
+                />
+              )}
+            </g>
           )
         })}
       </svg>
@@ -123,18 +140,21 @@ const ConnectionLayerNode = memo(function ConnectionLayerNode({ data }) {
         connections
           // labelAt can be null if a layout path forgot to place it; skip rather than crash the page
           .filter((c) => c.label && c.labelAt && c.labelSize)
-          .map((c) => (
-            // The box the layout reserved for it, clear of every node: drawn exactly there
-            <span
-              key={c.id}
-              className={`antu-plabel k-${c.kind}`}
-              style={{ left: c.labelAt.x, top: c.labelAt.y, width: c.labelSize.width, height: c.labelSize.height }}
-            >
-              {labelChunks(String(c.label)).map((chunk, i) => (
-                <span key={i} className="antu-plabel-word">{chunk}</span>
-              ))}
-            </span>
-          ))}
+          .map((c) => {
+            const onPath = !tracing || tracedEdges.has(c.id)
+            return (
+              // The box the layout reserved for it, clear of every node: drawn exactly there
+              <span
+                key={c.id}
+                className={`antu-plabel k-${c.kind}`}
+                style={{ left: c.labelAt.x, top: c.labelAt.y, width: c.labelSize.width, height: c.labelSize.height, opacity: onPath ? 1 : 0.16 }}
+              >
+                {labelChunks(String(c.label)).map((chunk, i) => (
+                  <span key={i} className="antu-plabel-word">{chunk}</span>
+                ))}
+              </span>
+            )
+          })}
     </div>
   )
 })

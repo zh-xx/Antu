@@ -37,6 +37,15 @@ const LINK_STYLES = [
 ]
 
 /**
+ * @typedef {{
+ *   active: boolean,
+ *   canStart: boolean,
+ *   step?: { index: number, total: number, label: string, detail?: string, stageLabel?: string } | null,
+ *   onToggle: () => void,
+ *   onPrev: () => void,
+ *   onNext: () => void,
+ *   onExit: () => void,
+ * }} WalkthroughControl
  * @param {{
  *   fields?: Record<string, unknown>,
  *   onToggleField: (key: string, value: boolean) => void,
@@ -47,6 +56,7 @@ const LINK_STYLES = [
  *   linkStyle?: string,
  *   onToggleLinkStyle: (next: string) => void,
  *   locked?: Record<string, unknown>,
+ *   walkthrough?: WalkthroughControl,
  *   exporting?: boolean,
  *   onExport: () => void,
  * }} props
@@ -61,6 +71,7 @@ export default function FlowDock({
   linkStyle = 'straight',
   onToggleLinkStyle,
   locked = {},
+  walkthrough,
   exporting = false,
   onExport,
 }) {
@@ -68,6 +79,43 @@ export default function FlowDock({
 
   return (
     <div className="antu-dock">
+      {walkthrough?.active && walkthrough.step && (
+        <div className="antu-walkbar" role="region" aria-label={t('flow.walkthrough')}>
+          <span className="antu-walkbar-idx">
+            {String(walkthrough.step.index + 1).padStart(2, '0')} / {String(walkthrough.step.total).padStart(2, '0')}
+          </span>
+          {walkthrough.step.stageLabel && <span className="antu-walkbar-stage">{walkthrough.step.stageLabel}</span>}
+          <span className="antu-walkbar-title" title={walkthrough.step.label}>{walkthrough.step.label}</span>
+          <div className="antu-walkbar-actions">
+            <button
+              className="antu-dock-chip"
+              onClick={walkthrough.onPrev}
+              disabled={walkthrough.step.index <= 0}
+              title={t('flow.walkPrev')}
+              aria-label={t('flow.walkPrev')}
+            >
+              ←
+            </button>
+            <button
+              className="antu-dock-chip"
+              onClick={walkthrough.onNext}
+              disabled={walkthrough.step.index >= walkthrough.step.total - 1}
+              title={t('flow.walkNext')}
+              aria-label={t('flow.walkNext')}
+            >
+              →
+            </button>
+            <button
+              className="antu-dock-chip"
+              onClick={walkthrough.onExit}
+              title={t('flow.walkExit')}
+              aria-label={t('flow.walkExit')}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       <div className="antu-dock-bar">
         {SWITCHES.filter(([key]) => !locked[key] && (key !== 'stages' || hasStages) && (key !== 'rules' || hasRules)).map(([key, label]) => (
           <button
@@ -78,6 +126,15 @@ export default function FlowDock({
             {t(label)}
           </button>
         ))}
+
+        {walkthrough?.canStart && (
+          <button
+            className={`antu-dock-chip${walkthrough.active ? ' is-on' : ''}`}
+            onClick={walkthrough.onToggle}
+          >
+            {t('flow.walkthrough')}
+          </button>
+        )}
 
         <span className="antu-dock-sep" />
 

@@ -32,6 +32,7 @@ import StageBoxNode from './StageBoxNode.jsx'
 import FlowCellLayerNode from './FlowCellLayerNode.jsx'
 import FlowDock from './FlowDock.jsx'
 import { layoutProcedureAsync } from './layoutAsync.js'
+import { traceFlowNode, walkthroughOrder } from './trace.js'
 import { useSelectEvent } from '../../../shell/useSelectEvent.js'
 
 /**
@@ -185,6 +186,7 @@ export default function ProcedureFlow({ spec }) {
 
   const [hoveredId, setHoveredId] = useState(/** @type {string | null} */ (null))
   const [pinnedId, setPinnedId] = useState(/** @type {string | null} */ (null))
+  const [walkIndex, setWalkIndex] = useState(/** @type {number | null} */ (null))
   useSelectEvent(spec, pinnedId, setPinnedId)
   const preview = useMemo(
     () => ({
@@ -198,12 +200,62 @@ export default function ProcedureFlow({ spec }) {
     [hoveredId, pinnedId],
   )
 
+  const { canvasRef, exporting, onExport } = useExport(spec?.title)
+
+  // Guided walkthrough order: mainline spine first, then remaining steps in flow order (issue 350).
+  const walkOrder = useMemo(() => walkthroughOrder(layout.nodes, layout.spine), [layout.nodes, layout.spine])
+  const walkNodeId = walkIndex != null ? walkOrder[walkIndex] ?? null : null
+
+  useEffect(() => {
+    if (walkNodeId) canvasRef.current?.focusNode?.(walkNodeId)
+  }, [walkNodeId, canvasRef])
+
+  useEffect(() => {
+    if (walkIndex == null) return undefined
+    const onKey = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowRight' || e.key === ' ') {
+        e.preventDefault()
+        setWalkIndex((i) => (i == null ? null : Math.min(walkOrder.length - 1, i + 1)))
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        setWalkIndex((i) => (i == null ? null : Math.max(0, i - 1)))
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        setWalkIndex(null)
+        canvasRef.current?.fitView?.()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [walkIndex, walkOrder.length, canvasRef])
+
   // The rule being looked at (pinned, else hovered): its stage boxes and its end light up, which
   // is how a row of the table points into the diagram
   const activeRule = useMemo(() => {
     const id = pinnedId?.startsWith('rule:') ? pinnedId : !pinnedId && hoveredId?.startsWith('rule:') ? hoveredId : null
     return id ? (spec.rules ?? []).find((r) => `rule:${r.id}` === id) ?? null : null
   }, [hoveredId, pinnedId, spec])
+
+  // Active node for upstream/downstream trace: walkthrough step > pinned node > hovered node (disabled on export/rule hover).
+  const traceFocusId = exporting || activeRule
+    ? null
+    : walkNodeId ?? (pinnedId && !pinnedId.startsWith('rule:') ? pinnedId : hoveredId && !hoveredId.startsWith('rule:') ? hoveredId : null)
+  const traced = useMemo(() => traceFlowNode(layout.connections, traceFocusId), [layout.connections, traceFocusId])
+
+  const walkStep = useMemo(() => {
+    if (walkIndex == null || !walkNodeId) return null
+    const target = layout.nodes.find((n) => n.id === walkNodeId)
+    if (!target) return null
+    return {
+      index: walkIndex,
+      total: walkOrder.length,
+      label: target.data?.node?.label ?? walkNodeId,
+      detail: target.data?.node?.detail,
+      stageLabel: target.data?.stageLabel,
+    }
+  }, [walkIndex, walkNodeId, layout.nodes, walkOrder.length])
 
   const graph = useMemo(() => {
     const { width, height } = layout.size
@@ -239,9 +291,19 @@ export default function ProcedureFlow({ spec }) {
         showConditions: fields.conditions,
         highlightMain: fields.mainLine,
         curved: linkStyleValue === 'curved',
+        tracedEdges: traced?.edges ?? null,
       },
     })
-    const nodes = layout.nodes.map((n) => ({ ...n, data: { ...n.data, states: fields.states, lit: n.id === activeRule?.endId || n.data.lit } }))
+    const nodes = layout.nodes.map((n) => ({
+      ...n,
+      data: {
+        ...n.data,
+        states: fields.states,
+        lit: n.id === activeRule?.endId || n.data.lit,
+        dim: Boolean(traced && !traced.nodes.has(n.id)),
+        focused: n.id === traceFocusId,
+      },
+    }))
     // The rule table: one node, not draggable, its rows hover and pin themselves
     const table = layout.ruleTable
       ? [
@@ -260,15 +322,35 @@ export default function ProcedureFlow({ spec }) {
         ]
       : []
     return { nodes: [...deco, ...nodes, ...table], edges: [], size: layout.size }
-  }, [layout, spec, fields.conditions, fields.mainLine, fields.states, linkStyleValue, activeRule])
+  }, [layout, spec, fields.conditions, fields.mainLine, fields.states, linkStyleValue, activeRule, traced, traceFocusId])
 
-  const { canvasRef, exporting, onExport } = useExport(spec?.title)
   // Which controls a host locked (issue 200): FlowDock leaves exactly those out
   const locked = {
     ...Object.fromEntries(Object.entries(fieldView).filter(([, view]) => view.locked).map(([key]) => [key, true])),
     orientation: orientationView.locked,
     linkStyle: linkStyleView.locked,
     grid: gridView.locked,
+  }
+
+  const exitWalkthrough = () => {
+    setWalkIndex(null)
+    canvasRef.current?.fitView?.()
+  }
+  const walkthrough = {
+    active: walkIndex != null,
+    canStart: walkOrder.length >= 2,
+    step: walkStep,
+    onToggle: () => {
+      if (walkIndex != null) {
+        exitWalkthrough()
+      } else if (walkOrder.length >= 2) {
+        setPinnedId(null)
+        setWalkIndex(0)
+      }
+    },
+    onPrev: () => setWalkIndex((i) => (i == null ? null : Math.max(0, i - 1))),
+    onNext: () => setWalkIndex((i) => (i == null ? null : Math.min(walkOrder.length - 1, i + 1))),
+    onExit: exitWalkthrough,
   }
 
   return (
@@ -288,9 +370,18 @@ export default function ProcedureFlow({ spec }) {
             setHoveredId((cur) => (cur === n.id ? null : cur))
           }}
           onNodeClick={(_, n) => {
-            if (n.type === 'pnode') setPinnedId(n.id)
+            if (n.type !== 'pnode') return
+            if (walkIndex != null) {
+              const idx = walkOrder.indexOf(n.id)
+              if (idx >= 0) setWalkIndex(idx)
+              return
+            }
+            setPinnedId(n.id)
           }}
-          onPaneClick={() => setPinnedId(null)}
+          onPaneClick={() => {
+            setPinnedId(null)
+            if (walkIndex != null) exitWalkthrough()
+          }}
         >
           <FlowDock
             fields={fields}
@@ -302,6 +393,7 @@ export default function ProcedureFlow({ spec }) {
             linkStyle={linkStyleValue}
             onToggleLinkStyle={toggleLinkStyle}
             locked={locked}
+            walkthrough={walkthrough}
             exporting={exporting}
             onExport={onExport}
           />
