@@ -27,21 +27,21 @@
     "test": "node --test 'test/*.test.mjs'"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "@xyflow/react": "^13.0.2",
-    "elkjs": "^0.12.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@xyflow/react": "^13.1.0",
+    "elkjs": "^0.12.2",
     "html-to-image": "^1.11.13",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/react": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "@types/react": "^19.3.4",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "semver": "^7.8.6",
     "typescript": "^5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.4.4"
   }
 }
